@@ -1,0 +1,426 @@
+<title>Running the Dungeon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Silkscreen:wght@400;700&display=swap">
+
+<style>
+  /* ---- light palette: green-biased paper, deep jade accent ---- */
+  :root{
+    --ground:#eef4f0;
+    --surface:#ffffff;
+    --sunk:#e2ece6;
+    --ink:#0d1f1a;
+    --ink-soft:#2f4a41;
+    --muted:#5f7c72;
+    --line:#cfe0d8;
+    --gold:#0d7a5a;
+    --gold-bg:#dcf2e9;
+    --easy:#2e7d4f;
+    --medium:#8a6410;
+    --hard:#a83183;
+    --danger:#b3323b;
+    --rail:#bcd3c9;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --ground:#071310;
+      --surface:#0f2a24;
+      --sunk:#16382f;
+      --ink:#eafff6;
+      --ink-soft:#cfe8dd;
+      --muted:#7fa89b;
+      --line:#1f5346;
+      --gold:#46e0a8;
+      --gold-bg:#123028;
+      --easy:#9bf06a;
+      --medium:#ffd166;
+      --hard:#ff85d6;
+      --danger:#ff5f6d;
+      --rail:#2a5a4c;
+    }
+  }
+  :root[data-theme="dark"]{
+    --ground:#071310;
+    --surface:#0f2a24;
+    --sunk:#16382f;
+    --ink:#eafff6;
+    --ink-soft:#cfe8dd;
+    --muted:#7fa89b;
+    --line:#1f5346;
+    --gold:#46e0a8;
+    --gold-bg:#123028;
+    --easy:#9bf06a;
+    --medium:#ffd166;
+    --hard:#ff85d6;
+    --danger:#ff5f6d;
+    --rail:#2a5a4c;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--ground);
+    color:var(--ink);
+    font-family:Newsreader,Georgia,"Times New Roman",serif;
+    font-size:17px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:56px 24px 96px}
+
+  .eyebrow{
+    font-family:Silkscreen,"Courier New",monospace;
+    font-size:10px;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    color:var(--gold);
+  }
+  h1{
+    font-family:"Bricolage Grotesque","Helvetica Neue",sans-serif;
+    font-weight:800;
+    font-size:clamp(38px,7vw,60px);
+    line-height:1.02;
+    letter-spacing:-.02em;
+    text-wrap:balance;
+    margin:10px 0 14px;
+  }
+  .standfirst{font-size:20px;color:var(--ink-soft);max-width:56ch}
+  .standfirst em{font-style:italic;color:var(--ink)}
+
+  h2{
+    font-family:"Bricolage Grotesque","Helvetica Neue",sans-serif;
+    font-weight:700;
+    font-size:26px;
+    letter-spacing:-.01em;
+    text-wrap:balance;
+    margin:0 0 4px;
+  }
+  h3{
+    font-family:"Bricolage Grotesque","Helvetica Neue",sans-serif;
+    font-weight:600;
+    font-size:17px;
+    margin:0 0 6px;
+  }
+  p{max-width:62ch}
+  a{color:var(--gold)}
+  b,strong{font-weight:600;color:var(--ink)}
+  code{
+    font-family:Silkscreen,"Courier New",monospace;
+    font-size:.78em;
+    background:var(--sunk);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:2px 6px;
+    white-space:nowrap;
+  }
+
+  hr{border:0;border-top:1px solid var(--line);margin:44px 0}
+
+  /* ---- numbered steps: the rail carries real sequence ---- */
+  .step{
+    display:grid;
+    grid-template-columns:56px 1fr;
+    gap:0 22px;
+    padding-bottom:34px;
+    position:relative;
+  }
+  .step::before{
+    content:"";
+    position:absolute;
+    left:19px;top:34px;bottom:0;
+    width:2px;
+    background:var(--rail);
+  }
+  .step:last-of-type::before{display:none}
+  .num{
+    font-family:Silkscreen,"Courier New",monospace;
+    font-size:14px;
+    width:38px;height:38px;
+    display:flex;align-items:center;justify-content:center;
+    border:2px solid var(--gold);
+    border-radius:8px;
+    color:var(--gold);
+    background:var(--ground);
+    position:relative;z-index:1;
+  }
+  .step-body{display:flex;flex-direction:column;gap:10px;padding-top:5px}
+
+  /* ---- recipe card ---- */
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:22px 24px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .card.accent{border-color:var(--gold);background:var(--gold-bg)}
+  dl.settings{display:grid;grid-template-columns:1fr auto;gap:9px 18px;margin:0}
+  dl.settings dt{color:var(--muted);font-size:15.5px}
+  dl.settings dd{
+    text-align:right;font-weight:600;
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* ---- tables ---- */
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:16px}
+  th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  th{
+    font-family:Silkscreen,"Courier New",monospace;
+    font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--muted);font-weight:400;
+  }
+  td.key{white-space:nowrap;width:1%}
+
+  /* ---- star chips ---- */
+  .stars{display:flex;flex-direction:column;gap:10px}
+  .tier{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:baseline;
+        padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+  .pips{font-family:Silkscreen,"Courier New",monospace;font-size:13px;letter-spacing:1px}
+  .t1 .pips{color:var(--easy)} .t2 .pips{color:var(--medium)} .t3 .pips{color:var(--hard)}
+  .dmg{font-family:Silkscreen,"Courier New",monospace;font-size:10px;color:var(--muted);white-space:nowrap}
+
+  /* ---- turn loop ---- */
+  .loop{display:flex;flex-direction:column;gap:0;counter-reset:beat}
+  .beat{
+    display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;
+    padding:13px 0;border-bottom:1px dashed var(--line);
+  }
+  .beat:last-child{border-bottom:0}
+  .beat .arrow{color:var(--gold);font-size:15px;line-height:1.6}
+  .beat p{margin:0}
+
+  .callout{
+    border-left:3px solid var(--gold);
+    padding:2px 0 2px 18px;
+    color:var(--ink-soft);
+  }
+  .warn{border-left-color:var(--danger)}
+
+  ul{padding-left:20px;display:flex;flex-direction:column;gap:7px;max-width:62ch}
+  li::marker{color:var(--rail)}
+
+  footer{margin-top:56px;padding-top:22px;border-top:1px solid var(--line);
+         color:var(--muted);font-size:15px}
+
+  @media (max-width:560px){
+    .wrap{padding:36px 18px 72px}
+    .step{grid-template-columns:40px 1fr;gap:0 14px}
+    .step::before{left:14px}
+    .num{width:29px;height:29px;font-size:11px}
+    dl.settings{grid-template-columns:1fr}
+    dl.settings dd{text-align:left;margin-bottom:6px}
+  }
+  @media print{
+    body{background:#fff;color:#000}
+    .wrap{padding:0;max-width:none}
+  }
+</style>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Teacher's quick start</div>
+    <h1>Running the Dungeon</h1>
+    <p class="standfirst">
+      Thirty students, ten groups, one numpad, one hour. Everything you need is on this page —
+      the game itself needs <em>no installation and no internet</em>.
+    </p>
+  </header>
+
+  <hr>
+
+  <div class="step">
+    <div class="num">01</div>
+    <div class="step-body">
+      <h2>Open the game</h2>
+      <p>
+        Double-click <code>index.html</code>. It opens in the browser and runs entirely offline —
+        nothing to install, nothing to log into. Put the machine on the projector.
+      </p>
+      <p class="callout">
+        Press <code>F11</code> for full screen so the class sees the dungeon, not the browser.
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">02</div>
+    <div class="step-body">
+      <h2>Set it up</h2>
+      <p>
+        The setup screen has every option, but for thirty students in a single lesson these are
+        the settings to use. It takes about a minute.
+      </p>
+      <div class="card accent">
+        <div class="eyebrow">Recommended — 10 groups of 3, one hour</div>
+        <dl class="settings">
+          <dt>What kind of questions?</dt><dd>Mixed ★ difficulty</dd>
+          <dt>Difficulties in the mix</dt><dd>All three</dd>
+          <dt>Get harder as you go deeper</dt><dd>On</dd>
+          <dt>Numpads in the room</dt><dd>Just one — we pass it</dd>
+          <dt>Questions per group turn</dt><dd>3</dd>
+          <dt>How many groups?</dt><dd>10</dd>
+          <dt>Monster strength</dt><dd>Normal</dd>
+          <dt>Lesson length</dt><dd>~55 min (5 floors)</dd>
+          <dt>If a group falls</dt><dd>Rescue check</dd>
+          <dt>Training room first</dt><dd>Yes</dd>
+        </dl>
+      </div>
+      <p>
+        Type the group names if you want them on screen — otherwise they are Group 1 to Group 10.
+        Each group gets its own hero and colour, shown under its name box.
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">03</div>
+    <div class="step-body">
+      <h2>Play a turn</h2>
+      <p>
+        The first time you play, the game opens with a short <b>training room</b> — a straw dummy
+        and a handful of prompts that teach the class the loop below, including one practice
+        hand-off. Let it run; it takes about two minutes and saves you explaining any of this.
+      </p>
+      <p>
+        After that, the whole lesson is this five-beat loop, repeated. The game runs it for you —
+        you never have to call out whose turn it is.
+      </p>
+      <div class="loop">
+        <div class="beat"><span class="arrow">▸</span>
+          <p>The screen says <b>PASS THE NUMPAD TO GROUP 4</b> in that group's colour.
+             The question is hidden and the clock is stopped, so nobody is punished for the walk.</p></div>
+        <div class="beat"><span class="arrow">▸</span>
+          <p>Group 4 presses <code>Enter</code> once the numpad is actually in their hands.
+             The question appears and their hero steps to the front.</p></div>
+        <div class="beat"><span class="arrow">▸</span>
+          <p>They type the answer and press <code>Enter</code> again to attack.</p></div>
+        <div class="beat"><span class="arrow">▸</span>
+          <p><b>Right</b> — their hero lunges and the monster loses health.
+             <b>Wrong</b> — the monster strikes back and <b>that group</b> loses health, and the
+             correct answer is shown on screen.</p></div>
+        <div class="beat"><span class="arrow">▸</span>
+          <p>After <b>three questions</b> — one per student — the numpad moves to Group 5.</p></div>
+      </div>
+      <p class="callout">
+        Give the waiting groups mini-whiteboards. Everyone solves every question; only the group
+        holding the numpad types. Otherwise twenty-seven students are spectators.
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="num">04</div>
+    <div class="step-body">
+      <h2>Finish and read the report</h2>
+      <p>
+        The run ends when the final boss falls — the crown <b>♛</b> at the right-hand end of the
+        map. If you run out of time, press <b>End Run</b> for the same report at any point.
+      </p>
+      <ul>
+        <li>A leaderboard of all ten groups: right, wrong, accuracy and damage dealt.</li>
+        <li>Accuracy broken down by star level — this is the one that tells you what to teach next.</li>
+        <li>A list of the exact facts the class kept getting wrong.</li>
+      </ul>
+    </div>
+  </div>
+
+  <hr>
+
+  <h2>Health, falling, and rescues</h2>
+  <p>
+    Every group has <b>32 health of its own</b>. A wrong answer only hurts the group that gave it,
+    so no group can drag the whole class down — and none of them can hide, either. The bar at the
+    top of the screen belongs to whoever is holding the numpad; every group's health sits in the
+    list on the left.
+  </p>
+  <p>
+    At zero health a group goes <b>down</b> — greyed out and skipped — and the screen calls on the
+    next group: <b>&ldquo;GROUP 2 — SAVE GROUP 1!&rdquo;</b> They get one deliberately easy ★☆☆
+    question. Get it right and Group 1 is back on their feet at three-quarters health, with the
+    save credited to the rescuers on the final report. Get it wrong and the attempt passes along
+    to the next group.
+  </p>
+  <p class="callout">
+    Nobody is ever knocked out of the lesson. A rescued group also shrugs off their very next
+    mistake, and if the class keeps falling the monsters quietly ease off, so a struggling class
+    still reaches the boss.
+  </p>
+  <p>
+    Expect this to happen. In a typical hour about six of ten groups go down once — often enough
+    that it stays a moment worth looking up for, rare enough that it never becomes routine.
+  </p>
+
+  <hr>
+
+  <h2>What the stars mean</h2>
+  <p>Every question is rated, and harder questions do more damage — so a group that draws a tough one is rewarded, not penalised.</p>
+  <div class="stars">
+    <div class="tier t1">
+      <span class="pips">★☆☆</span>
+      <span><b>Easy</b> — ×2, ×5, ×10 and small products, like <b>12 × 5</b></span>
+      <span class="dmg">16 dmg</span>
+    </div>
+    <div class="tier t2">
+      <span class="pips">★★☆</span>
+      <span><b>Medium</b> — tricky table facts and 2-digit work with no carrying, like <b>7 × 8</b> or <b>31 × 3</b></span>
+      <span class="dmg">30 dmg</span>
+    </div>
+    <div class="tier t3">
+      <span class="pips">★★★</span>
+      <span><b>Advanced</b> — 2-digit × 1-digit <em>with</em> carrying, like <b>47 × 6</b></span>
+      <span class="dmg">48 dmg</span>
+    </div>
+  </div>
+  <p style="margin-top:14px">
+    Floor 1 leans easy and the last floor leans advanced. Answering quickly adds a bonus, and three
+    right answers in a row start landing critical hits — but the time allowed scales with the
+    question, so <b>47 × 6</b> gets fifteen seconds where <b>12 × 5</b> gets four.
+  </p>
+
+  <hr>
+
+  <h2>Controls</h2>
+  <p>The numpad and a game controller both work at the same time — use whichever is in the group's hands.</p>
+  <div class="scroll">
+    <table>
+      <tr><th>Numpad</th><th>Controller</th><th>Does</th></tr>
+      <tr><td class="key"><code>0</code>–<code>9</code></td><td class="key">D-pad + <code>A</code></td><td>Type the answer</td></tr>
+      <tr><td class="key"><code>Enter</code></td><td class="key"><code>Start</code></td><td>Attack</td></tr>
+      <tr><td class="key"><code>Backspace</code></td><td class="key"><code>B</code></td><td>Delete a digit</td></tr>
+      <tr><td class="key"><code>Esc</code></td><td class="key"><code>X</code></td><td>Clear the answer</td></tr>
+      <tr><td class="key"><code>P</code></td><td class="key"><code>Y</code></td><td>Drink a potion (heals the current group)</td></tr>
+      <tr><td class="key"><code>Enter</code></td><td class="key"><code>A</code></td><td>Claim the numpad on the hand-off screen</td></tr>
+    </table>
+  </div>
+
+  <hr>
+
+  <h2>If something goes sideways</h2>
+  <ul>
+    <li><b>Everything is falling apart at once.</b> Nothing breaks — a group only stops playing
+      until somebody saves them. If a class is really struggling, switch <b>Monster strength</b>
+      to Gentle or drop to three floors; the run stretches well past the hour otherwise.</li>
+    <li><b>You are running short on time.</b> Press <b>End Run</b> — you still get the full report.
+      Next lesson, choose a shorter dungeon on the setup screen.</li>
+    <li><b>The controller isn't detected.</b> Browsers hide controllers until you press a button on
+      the pad once after the page loads. Press any button and check the setup screen again.</li>
+    <li><b>It's too loud.</b> <b>Sound On/Off</b> sits in the top bar, next to End Run.</li>
+  </ul>
+
+  <hr>
+
+  <h2>Two things worth doing</h2>
+  <ul>
+    <li><b>Seat the groups in a horseshoe</b> in playing order, so every hand-off goes to a
+      neighbour instead of a walk across the room. The map shows which group is up next, so they
+      can be ready.</li>
+    <li><b>A wireless numpad beats a wired one.</b> Ten groups and a cable is a trip hazard.</li>
+  </ul>
+
+  <footer>
+    Times Table Dungeon — a turn-based multiplication dungeon crawler.
+    One HTML file, no installation, runs offline on old classroom machines.
+  </footer>
+
+</div>

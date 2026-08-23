@@ -1,0 +1,2515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Times Table Dungeon</title>
+<style>
+  :root{
+    --bg:#071310; --panel:#0f2a24; --panel2:#16382f; --edge:#1f5346;
+    --ink:#eafff6; --dim:#7fa89b; --gold:#46e0a8; --green:#9bf06a;
+    --red:#ff5f6d; --blue:#6ec6ff; --purple:#b98cff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; user-select:none;
+  }
+  .mono{font-family:Consolas,"Courier New",monospace}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+
+  /* ---------- SETUP ---------- */
+  #setup{height:100%;overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:24px}
+  .card{width:min(780px,100%);background:var(--panel);border:2px solid var(--edge);border-radius:14px;padding:26px 30px}
+  h1{font-size:clamp(28px,5vw,46px);letter-spacing:2px;text-align:center;color:var(--gold);
+     text-shadow:0 3px 0 #14624a,0 0 24px rgba(70,224,168,.25)}
+  .sub{text-align:center;color:var(--dim);margin:8px 0 20px;font-size:15px}
+  .field{margin:16px 0}
+  .label{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:9px 15px;border:2px solid var(--edge);border-radius:9px;background:var(--panel2);
+        font-weight:700;font-size:16px;transition:.12s}
+  .chip:hover{border-color:var(--gold)}
+  .chip.on{background:var(--gold);color:#04231a;border-color:var(--gold)}
+  .row{display:flex;gap:22px;flex-wrap:wrap}
+  .row>.field{flex:1;min-width:210px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap}
+  .seg .chip{flex:1;min-width:46px;text-align:center}
+  .ninput{width:150px;padding:9px 12px;border-radius:9px;border:2px solid var(--edge);
+          background:var(--panel2);color:var(--ink);font:inherit;font-weight:700}
+  .ninput:focus{outline:none;border-color:var(--gold)}
+  .nwrap{display:flex;flex-direction:column;gap:5px}
+  .ncap{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:1.2px;
+        text-transform:uppercase;color:var(--dim);font-weight:700}
+  .ncap .dot{width:9px;height:9px}
+  .rangerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rinput{width:74px;padding:9px 8px;border-radius:9px;border:2px solid var(--edge);text-align:center;
+          background:var(--panel2);color:var(--ink);font:inherit;font-weight:800;font-size:17px}
+  .rinput:focus{outline:none;border-color:var(--gold)}
+  .rlab{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim)}
+  .rto{font-size:13px;color:var(--dim)}
+  .rx{font-size:22px;font-weight:800;color:var(--gold);padding:0 4px}
+  .rsample{margin-top:9px;font-size:13.5px;color:var(--dim)}
+  .rsample b{color:var(--ink);font-family:Consolas,monospace;font-size:15px}
+  .play{display:block;width:100%;margin-top:22px;padding:16px;border-radius:11px;
+        background:linear-gradient(#6ff0c0,#23b98a);color:#04231a;font-size:22px;font-weight:800;
+        letter-spacing:3px;border:2px solid #b6ffe4;box-shadow:0 5px 0 #14624a}
+  .play:active{transform:translateY(3px);box-shadow:0 2px 0 #14624a}
+  .hint{margin-top:14px;font-size:12.5px;color:var(--dim);line-height:1.7;text-align:center}
+  .warn{color:#ffc0c6}
+
+  /* ---------- GAME ---------- */
+  #game{height:100%;display:flex;flex-direction:column}
+  #hud{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--panel);
+       border-bottom:2px solid var(--edge);flex-wrap:wrap}
+  .badge{font-size:12px;letter-spacing:1.5px;color:var(--dim);text-transform:uppercase;white-space:nowrap}
+  .badge b{color:var(--ink);font-size:16px;letter-spacing:0}
+  .biome{color:var(--gold);font-size:12px;letter-spacing:1.5px;font-weight:700;
+         text-transform:uppercase;margin-left:2px}
+  .hpwrap{flex:1;min-width:170px;max-width:420px}
+  .barouter{height:18px;background:#04100d;border:2px solid var(--edge);border-radius:5px;overflow:hidden;position:relative}
+  .barfill{height:100%;width:100%;transition:width .35s cubic-bezier(.2,.9,.3,1)}
+  .hero .barfill{background:linear-gradient(#b6f78a,#4aa85f)}
+  .hero.low .barfill{background:linear-gradient(#ffd166,#d99a1f)}
+  .hero.crit .barfill{background:linear-gradient(#ff9aa2,#b8323f)}
+  .mon .barfill{background:linear-gradient(#ff9aa2,#b8323f)}
+  .bartext{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+           font-size:11px;font-weight:800;letter-spacing:1px;text-shadow:0 1px 2px #000}
+  /* ---------- DUNGEON MAP ---------- */
+  #map{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;
+       padding:7px 10px;background:#0a1f1a;border-bottom:2px solid var(--edge)}
+  .mfloor{display:flex;align-items:center;gap:3px;padding:3px 8px;border-radius:8px;
+          border:2px solid transparent}
+  .mfloor.cur{border-color:var(--gold);background:#14332b}
+  .mfloor.done{opacity:.55}
+  .mlab{font-size:10.5px;letter-spacing:1.5px;color:var(--dim);margin-right:3px;font-weight:800}
+  .mfloor.cur .mlab{color:var(--gold)}
+  .mnode{width:17px;height:17px;border-radius:5px;display:flex;align-items:center;justify-content:center;
+         font-size:10px;background:#133029;border:1px solid #22574a;color:#4e7d70}
+  .mnode.boss{width:22px;font-size:13px;border-radius:6px}
+  .mnode.done{background:#2f6b45;border-color:#5fd18a;color:#d9f7c9}
+  .mnode.cur{background:var(--gold);border-color:#d8fff0;color:#04231a;
+             box-shadow:0 0 12px rgba(70,224,168,.7);animation:pulseNode .9s infinite}
+  .mnode.final{border-color:#b8455c;color:#ffc0c6}
+  .mnode.final.done{border-color:#5fd18a;color:#d9f7c9}
+  @keyframes pulseNode{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+  .marrow{color:#1f5346;font-size:12px}
+  #stage{position:relative;flex:1;min-height:0;background:#040d0b}
+  #scene{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;image-rendering:pixelated}
+  #monbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(54%,430px)}
+  #monname{text-align:center;font-size:13px;letter-spacing:2px;text-transform:uppercase;
+           color:#ffc0c6;margin-bottom:4px;text-shadow:0 2px 4px #000}
+  #banner{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:clamp(24px,5.5vw,54px);
+          font-weight:900;letter-spacing:4px;pointer-events:none;opacity:0;transition:opacity .2s;
+          text-shadow:0 4px 0 #000,0 0 30px currentColor}
+  #banner.show{opacity:1}
+  #fps{position:absolute;top:8px;right:10px;z-index:9;font-family:Consolas,monospace;
+       font-size:13px;font-weight:800;letter-spacing:1px;background:rgba(4,16,13,.8);
+       border:1px solid var(--edge);border-radius:6px;padding:3px 8px}
+  #fps span{color:var(--dim);font-weight:600;font-size:11px}
+
+  /* ---------- TUTORIAL COACH ---------- */
+  #coach{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+         width:min(560px,92%);background:rgba(15,42,36,.97);border:2px solid var(--gold);
+         border-radius:12px;padding:14px 18px 13px;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:8}
+  #coachHead{font-size:10.5px;letter-spacing:3px;color:var(--gold);font-weight:800;margin-bottom:6px}
+  #coachMsg{font-size:16.5px;line-height:1.5}
+  #coachMsg b{color:var(--gold)}
+  #coachRow{display:flex;align-items:center;gap:12px;margin-top:12px}
+  .coachBtn{padding:10px 22px;border-radius:9px;border:2px solid #b6ffe4;
+            background:linear-gradient(#6ff0c0,#23b98a);color:#04231a;font-weight:800;
+            letter-spacing:2px;font-size:14px;box-shadow:0 4px 0 #14624a}
+  .coachBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #14624a}
+  .coachBtn[hidden]{display:none}
+  .coachSkip{margin-left:auto;font-size:12.5px;color:var(--dim);text-decoration:underline}
+  .coachSkip:hover{color:var(--ink)}
+  .tut-glow{outline:3px solid var(--gold);outline-offset:4px;border-radius:8px;
+            animation:tutPulse 1.15s ease-in-out infinite;position:relative;z-index:7}
+  @keyframes tutPulse{0%,100%{outline-color:rgba(70,224,168,.45)}50%{outline-color:rgba(70,224,168,1)}}
+  @media (prefers-reduced-motion:reduce){
+    .tut-glow{animation:none;outline-color:var(--gold)}
+    .mnode.cur{animation:none}
+    #passArrow{animation:none}
+  }
+
+  /* ---------- PANEL ---------- */
+  #panel{position:relative;background:var(--panel);border-top:2px solid var(--edge);padding:10px 14px 14px;
+         display:flex;gap:18px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+  #pass{position:absolute;inset:0;z-index:5;background:rgba(15,42,36,.975);
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px}
+  #passLast{font-size:15px;font-weight:700;color:var(--dim);height:26px;text-align:center;
+            display:flex;align-items:center;gap:8px}
+  #passRow{display:flex;align-items:center;gap:14px;margin:2px 0}
+  #passHand{font-size:34px;filter:grayscale(.3)}
+  #passArrow{font-size:26px;color:var(--dim);animation:slideArrow 1s ease-in-out infinite}
+  @keyframes slideArrow{0%,100%{transform:translateX(-3px);opacity:.5}50%{transform:translateX(4px);opacity:1}}
+  #passBadge{width:82px;height:82px;border-radius:20px;display:flex;align-items:center;
+             justify-content:center;font-size:52px;font-weight:900;color:#04231a;
+             box-shadow:0 6px 0 rgba(0,0,0,.45)}
+  #passPips{display:flex;gap:7px;margin-top:2px}
+  .ppip{width:10px;height:10px;border-radius:50%;background:var(--edge);
+        border:2px solid var(--dim)}
+  .kbd{display:inline-block;border:2px solid #04231a;border-radius:5px;padding:0 7px;margin-right:7px}
+  #passNext{margin-top:9px;display:flex;align-items:center;gap:7px;
+            font-size:11px;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+  /* group identity: a coloured number, readable without reading */
+  .gbadge{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;
+          border-radius:7px;color:#04231a;font-weight:900;font-size:17px;padding:0 5px}
+  .gbadge.sm{min-width:20px;height:20px;font-size:13px;border-radius:5px}
+  .gbadge.down{opacity:.65;box-shadow:0 0 0 2px var(--red)}
+  .gname{font-weight:700;letter-spacing:0;text-transform:none;font-size:15px}
+  .saveicon{color:var(--red);font-size:15px;letter-spacing:1px}
+  .sdots{display:inline-flex;gap:5px;margin-left:4px}
+  .sdot{width:9px;height:9px;border-radius:50%;background:var(--edge);border:1px solid var(--dim)}
+  .sdot.done{background:var(--green);border-color:var(--green)}
+  .sdot.now{background:var(--gold);border-color:#fff;transform:scale(1.25)}
+  .rdot{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+        border-radius:6px;color:#04231a;font-weight:900;font-size:14px}
+  .rgood{color:var(--green)} .rbad{color:var(--red);font-size:19px}
+  .req{font-family:Consolas,monospace;color:var(--ink)}
+  #passTo{font-size:13px;letter-spacing:3px;color:var(--dim);text-transform:uppercase}
+  #passName{font-size:clamp(26px,5.5vw,50px);font-weight:900;letter-spacing:3px;
+            text-shadow:0 3px 0 #000;line-height:1.1;text-align:center}
+  #passArrow{font-size:20px;letter-spacing:8px;animation:bobArrow 1s infinite}
+  #passNext{margin-top:9px;font-size:12.5px;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+  @keyframes bobArrow{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(5px);opacity:1}}
+  .passBtn{margin-top:6px;padding:13px 28px;border-radius:11px;border:2px solid #b6ffe4;
+           background:linear-gradient(#6ff0c0,#23b98a);color:#04231a;font-weight:800;
+           letter-spacing:2px;font-size:16px;box-shadow:0 4px 0 #14624a}
+  .passBtn:active{transform:translateY(2px);box-shadow:0 2px 0 #14624a}
+  #qcol{flex:1;min-width:250px;max-width:520px;text-align:center}
+  #turn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:28px;
+        font-size:14px;letter-spacing:2px;text-transform:uppercase;font-weight:800}
+  #stars{height:20px;font-size:15px;font-weight:800;letter-spacing:2px}
+  #stars .sname{font-size:11.5px;letter-spacing:2px;color:var(--dim);margin-left:6px}
+  #stars .sdmg{font-size:11.5px;letter-spacing:1px;color:var(--dim);margin-left:6px}
+  #stars .spts{font-size:13px;font-weight:900;color:var(--gold);margin-left:8px}
+  #question{font-size:clamp(34px,7vw,66px);font-weight:900;letter-spacing:3px;line-height:1.15;margin:2px 0}
+  #answer{height:58px;margin:0 auto;width:min(320px,90%);border:3px dashed var(--edge);border-radius:10px;
+          display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;
+          letter-spacing:6px;background:#04100d}
+  #answer.ok{border-color:var(--green);border-style:solid;color:var(--green)}
+  #answer.bad{border-color:var(--red);border-style:solid;color:var(--red)}
+  #feedback{height:24px;margin-top:6px;font-size:16px;font-weight:700;letter-spacing:1px}
+  #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:min(250px,80vw)}
+  .key{aspect-ratio:1.4;background:var(--panel2);border:2px solid var(--edge);border-radius:9px;
+       font-size:23px;font-weight:800;display:flex;align-items:center;justify-content:center;transition:.06s}
+  .key:active,.key.hit{background:var(--gold);color:#04231a;transform:translateY(2px)}
+  .key.sel{border-color:#7fd4ff;box-shadow:0 0 0 3px rgba(127,212,255,.35),0 0 16px rgba(127,212,255,.5)}
+  #gpHint{margin-top:7px;font-size:11px;letter-spacing:.5px;color:var(--dim);text-align:center;max-width:250px}
+  #padStatus{margin-top:12px;font-size:12.5px;color:var(--dim);text-align:center;line-height:1.6}
+  .key.go{background:#1c6b52;border-color:#5fd18a;font-size:15px;letter-spacing:1px}
+  .key.del{background:#40202a;border-color:#b8455c;font-size:15px;letter-spacing:1px}
+  #side{width:186px;min-width:150px}
+  #side.wide{width:326px}
+  #teamList{display:grid;grid-template-columns:1fr;gap:5px}
+  #teamList.two{grid-template-columns:1fr 1fr}
+  .tcard{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;
+         border:2px solid transparent;background:var(--panel2);font-size:13.5px;min-width:0}
+  .tcard.active{border-color:var(--gold);background:#1a4438;box-shadow:0 0 14px rgba(70,224,168,.25)}
+  .tcard.next{border-color:#2a5a4c;border-style:dashed}
+  .tcard .up{font-size:9px;letter-spacing:1px;color:var(--dim)}
+  .tcls{display:block;font-size:9.5px;letter-spacing:1px;color:var(--dim);font-weight:600;
+        text-transform:uppercase;margin-top:1px}
+  .thp{display:block;height:5px;margin-top:3px;background:#04100d;border-radius:3px;overflow:hidden}
+  .thpfill{display:block;height:100%;transition:width .35s cubic-bezier(.2,.9,.3,1)}
+  .tcard.down{opacity:.55;border-color:#7a3140;background:#201418}
+  .tcard.down .tscore{color:var(--red)}
+  .up.dwn{color:var(--red);font-weight:800}
+  .tcard.rescueme{opacity:1;border-color:var(--red);background:#331a22;
+                  animation:rescuePulse .8s ease-in-out infinite}
+  @keyframes rescuePulse{0%,100%{box-shadow:0 0 0 rgba(255,95,109,0)}
+                         50%{box-shadow:0 0 16px rgba(255,95,109,.75)}}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .tname{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tscore{font-weight:900;color:var(--gold)}
+
+  /* ---------- END ---------- */
+  #over{position:fixed;inset:0;background:rgba(4,16,13,.97);display:flex;align-items:center;
+        justify-content:center;padding:24px;overflow-y:auto;z-index:20}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--edge)}
+  th{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+  td.num,th.num{text-align:right}
+  td.num{font-weight:800}
+  .missgrid{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .missfact{padding:6px 11px;border:2px solid #b8455c;background:#2a1a22;border-radius:8px;
+            font-weight:800;font-size:15px}
+  /* ---------- short screens (768p projectors, 4:3 rooms) ----------
+     Give the dungeon back the height that the chrome was eating, so the scene
+     renders at a higher quality tier instead of being squeezed into a strip. */
+  @media (max-height:820px){
+    #hud{padding:4px 10px;gap:10px}
+    .badge{font-size:11px}
+    .badge b{font-size:14px}
+    .barouter{height:15px}
+    #map{padding:4px 8px;gap:3px}
+    .mnode{width:14px;height:14px;font-size:9px}
+    .mnode.boss{width:18px;font-size:11px}
+    #panel{padding:6px 12px 9px;gap:12px}
+    #turn{font-size:12px}
+    #stars{height:17px;font-size:13px}
+    #question{font-size:clamp(26px,4.6vw,46px);margin:0}
+    #answer{height:44px;font-size:30px;letter-spacing:5px}
+    #feedback{height:20px;font-size:14px;margin-top:3px}
+    #pad{width:min(196px,58vw);gap:5px}
+    .key{font-size:19px;aspect-ratio:1.55;border-radius:7px}
+    .key.go,.key.del{font-size:13px}
+    #side{width:158px} #side.wide{width:286px}
+    .tcard{padding:4px 7px;font-size:12px}
+    .tcls,.thp{margin-top:1px}
+    #gpHint{font-size:10px;margin-top:4px}
+  }
+
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <div class="card">
+    <h1>TIMES TABLE DUNGEON</h1>
+    <p class="sub">Answer on the numpad. Right answers hurt the monster &mdash; wrong answers hurt the party.</p>
+
+    <div class="field">
+      <div class="label">What kind of questions?</div>
+      <div class="seg" id="modeSeg"></div>
+    </div>
+
+    <div class="field" id="mixField">
+      <div class="label">Which difficulties are in the mix?</div>
+      <div class="chips" id="tierChips"></div>
+      <div class="chips" style="margin-top:9px">
+        <button class="chip" id="rampChip"></button>
+      </div>
+      <div class="rsample" id="mSample"></div>
+    </div>
+
+    <div class="field" id="rangeField">
+      <div class="label">Number ranges &mdash; questions are picked at random</div>
+      <div class="chips" style="margin-bottom:10px">
+        <button class="chip" data-rpre="1-9">1&ndash;9 &times; 1&ndash;9</button>
+        <button class="chip" data-rpre="2-12">2&ndash;12 &times; 2&ndash;12</button>
+        <button class="chip" data-rpre="2d1d">10&ndash;99 &times; 2&ndash;9</button>
+        <button class="chip" data-rpre="2d2d">10&ndash;99 &times; 10&ndash;99</button>
+      </div>
+      <div class="rangerow">
+        <span class="rlab">First number</span>
+        <input class="rinput" id="aMin" type="number" min="0" max="999">
+        <span class="rto">to</span>
+        <input class="rinput" id="aMax" type="number" min="0" max="999">
+        <span class="rx">&times;</span>
+        <span class="rlab">Second</span>
+        <input class="rinput" id="bMin" type="number" min="0" max="999">
+        <span class="rto">to</span>
+        <input class="rinput" id="bMax" type="number" min="0" max="999">
+      </div>
+      <div class="rsample" id="rSample"></div>
+    </div>
+
+    <div class="field" id="tablesField" hidden>
+      <div class="label">Times tables to practise</div>
+      <div class="chips" id="tableChips"></div>
+      <div class="chips" style="margin-top:8px">
+        <button class="chip" data-preset="easy">Easy set (2,5,10)</button>
+        <button class="chip" data-preset="mid">Tricky set (3,4,6,7,8,9)</button>
+        <button class="chip" data-preset="all">All 2&ndash;12</button>
+        <button class="chip" data-preset="none">Clear</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <div class="label">How many groups?</div>
+        <div class="seg" id="teamSeg"></div>
+      </div>
+      <div class="field">
+        <div class="label">Monster strength</div>
+        <div class="seg" id="diffSeg"></div>
+      </div>
+      <div class="field">
+        <div class="label">Lesson length</div>
+        <div class="seg" id="lenSeg"></div>
+      </div>
+      <div class="field">
+        <div class="label">If a group falls</div>
+        <div class="seg" id="reviveSeg"></div>
+      </div>
+      <div class="field">
+        <div class="label">Training room first</div>
+        <div class="seg" id="tutSeg"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <div class="label">How many numpads in the room?</div>
+        <div class="seg" id="passSeg"></div>
+      </div>
+      <div class="field">
+        <div class="label">Questions per group turn</div>
+        <div class="seg" id="perTurnSeg"></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label">Group names (optional)</div>
+      <div class="chips" id="nameInputs"></div>
+    </div>
+
+    <button class="play" id="startBtn">ENTER THE DUNGEON</button>
+    <p class="hint">
+      <b>0&ndash;9</b> type &nbsp;&middot;&nbsp; <b>Enter</b> attack &nbsp;&middot;&nbsp; <b>Backspace</b> delete &nbsp;&middot;&nbsp; <b>P</b> drink potion<br>
+      With one numpad the game waits between turns: it names the next group, hides the question,
+      and starts their clock only when they press <b>Enter</b>.<br>
+      The party shares one HP bar &mdash; you win or fall together.
+    </p>
+    <div id="padStatus"></div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <header id="hud">
+    <div class="badge">Floor <b id="floorNum">1</b></div>
+    <div class="badge">Room <b id="roomNum">1</b>/4</div>
+    <div class="hpwrap">
+      <div class="barouter hero" id="hpBar"><div class="barfill" id="hpFill"></div>
+        <div class="bartext" id="hpText">100 / 100</div></div>
+    </div>
+    <div class="badge">Streak <b id="streakNum">0</b></div>
+    <button class="chip" id="potBtn" style="padding:6px 12px;font-size:13px">POTION x1</button>
+    <button class="chip" id="fsBtn" style="padding:6px 12px;font-size:13px">⛶ FULL SCREEN</button>
+    <button class="chip" id="soundBtn" style="padding:6px 12px;font-size:13px">SOUND ON</button>
+    <button class="chip" id="quitBtn" style="padding:6px 12px;font-size:13px">END RUN</button>
+  </header>
+
+  <div id="map"></div>
+
+  <div id="stage">
+    <canvas id="scene" width="400" height="225"></canvas>
+    <div id="monbar">
+      <div id="monname">SLIME</div>
+      <div class="barouter mon"><div class="barfill" id="monFill"></div>
+        <div class="bartext" id="monText"></div></div>
+    </div>
+    <div id="banner"></div>
+    <div id="fps" hidden></div>
+
+    <div id="coach" hidden>
+      <div id="coachHead">TRAINING ROOM</div>
+      <div id="coachMsg"></div>
+      <div id="coachRow">
+        <button class="coachBtn" id="coachBtn">NEXT</button>
+        <button class="coachSkip" id="coachSkip">Skip training</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="side">
+      <div class="label" style="margin-bottom:6px">Groups</div>
+      <div id="teamList"></div>
+    </div>
+    <div id="qcol">
+      <div id="turn">TEAM 1</div>
+      <div id="stars"></div>
+      <div id="question">7 &times; 8</div>
+      <div id="answer" class="mono"></div>
+      <div id="feedback"></div>
+    </div>
+    <div id="padcol">
+      <div id="pad"></div>
+      <div id="gpHint" hidden>🎮 D-pad move &middot; <b>A</b> press &middot; <b>B</b> delete &middot; <b>Start</b> attack</div>
+    </div>
+    <div id="pass" hidden></div>
+  </div>
+</section>
+
+<section id="over" hidden><div class="card" id="overCard"></div></section>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+
+/* ==========================================================
+   PIXEL SPRITES  (rows of chars, one char = one pixel)
+   ========================================================== */
+const SPR = {
+  slime:{pal:{g:"#4fd66a",h:"#35a94f",w:"#ffffff",m:"#123d1e"},rows:[
+    "....gggg....",
+    "..gggggggg..",
+    ".ggwwggwwgg.",
+    "gggwwggwwggg",
+    "gggggggggggg",
+    "ggggmmmmgggg",
+    "hhhhhhhhhhhh",
+    ".hhhhhhhhhh."]},
+
+  bat:{pal:{b:"#8b5bd6",w:"#ffffff",m:"#2a1245"},rows:[
+    "bb..........bb",
+    "bbbb..bb..bbbb",
+    "bbbbbbbbbbbbbb",
+    ".bbbwwbbwwbbb.",
+    "..bbbbbbbbbb..",
+    "...bb.mm.bb...",
+    "....bbbbbb....",
+    ".....b..b....."]},
+
+  ghost:{pal:{w:"#dfe9ff",k:"#2b3352"},rows:[
+    "...wwwwww...",
+    "..wwwwwwww..",
+    ".wwwwwwwwww.",
+    ".wwkkwwkkww.",
+    ".wwkkwwkkww.",
+    ".wwwwwwwwww.",
+    ".wwwwwwwwww.",
+    ".wwwkkkkwww.",
+    ".wwwwwwwwww.",
+    "wwwwwwwwwwww",
+    "ww.ww..ww.ww",
+    "w...w...w..w"]},
+
+  goblin:{pal:{g:"#7fbe3f",w:"#ffffff",r:"#e04b4b",l:"#8a5a2b",d:"#4a3a22"},rows:[
+    "..g......g..",
+    "..gg....gg..",
+    ".gggggggggg.",
+    ".gwwggggwwg.",
+    ".grrggggrrg.",
+    ".gggggggggg.",
+    "..gwwwwwwg..",
+    "...gggggg...",
+    "..llllllll..",
+    ".llllllllll.",
+    "..gg....gg..",
+    "..gg....gg..",
+    "..dd....dd..",
+    "..dd....dd.."]},
+
+  skel:{pal:{b:"#e8e4d4",k:"#20222e",m:"#8f8b7a"},rows:[
+    "...bbbbbb...",
+    "..bbbbbbbb..",
+    "..bkkbbkkb..",
+    "..bbbbbbbb..",
+    "...bmmmmb...",
+    "....bbbb....",
+    "...bbbbbb...",
+    "..bbbbbbbb..",
+    ".bbbbbbbbbb.",
+    "b.bbbbbbbb.b",
+    "b..bbbbbb..b",
+    "b...bbbb...b",
+    "....bbbb....",
+    "...bb..bb...",
+    "...bb..bb...",
+    "..bbb..bbb.."]},
+
+  dragon:{pal:{d:"#c0392b",w:"#ffe066",m:"#2a0a08",y:"#f2b134"},rows:[
+    "........dddd........",
+    ".......dddddd.......",
+    "..d....dwddwd....d..",
+    ".ddd..dddddddd..ddd.",
+    "ddddd..dmmmmd..ddddd",
+    "ddddddd.dddd.ddddddd",
+    "..dddddddddddddddd..",
+    "....dddddddddddd....",
+    "...ddyyyyyyyyyydd...",
+    "...ddyyyyyyyyyydd...",
+    "....ddyyyyyyyydd....",
+    ".....dddddddddd.....",
+    "....dd........dd....",
+    "...ddd........ddd...",
+    "..ddddd......ddddd.."]},
+
+  dummy:{pal:{y:"#d9c06a",w:"#8a5a2b",r:"#c4453f"},rows:[
+    "..yyyy....",
+    ".yyyyyy...",
+    ".yyryyy...",
+    "..yyyy....",
+    "...ww.....",
+    ".wwwwwww..",
+    "...ww.....",
+    "...ww.....",
+    "...rr.....",
+    "...ww.....",
+    "...ww.....",
+    "..wwww....",
+    ".wwwwww...",
+    ".wwwwww..."]},
+
+  spider:{pal:{l:"#4a3a5a",b:"#3a2a48",w:"#ffffff",r:"#ff4a4a"},rows:[
+    "..l........l..",
+    "...l......l...",
+    "....llllll....",
+    "...lbbbbbbl...",
+    "..lbbwwwwbbl..",
+    ".lbbwrwwrwbbl.",
+    "..lbbbbbbbbl..",
+    "...lbbbbbbl...",
+    "..l..bbbb..l..",
+    ".l...b..b...l."]},
+
+  mush:{pal:{r:"#d94f4f",w:"#ffe9e9",c:"#e8d9b0",k:"#3a2a2a"},rows:[
+    "...rrrrrr...",
+    ".rrrrrrrrrr.",
+    "rrwwrrrrwwrr",
+    "rrrrrrwwrrrr",
+    "rrwwrrrrrrrr",
+    "rrrrrrrrrrrr",
+    ".rrrrrrrrrr.",
+    "...cccccc...",
+    "..ckkcckkc..",
+    "..cccccccc..",
+    "..cccccccc..",
+    ".cccccccccc."]},
+
+  knight:{pal:{s:"#c9d2e0",k:"#f0c090",b:"#3f6fd8",d:"#2a3350",y:"#ffd24a"},rows:[
+    "..ssss....",
+    ".ssssss...",
+    ".skkkks...",
+    ".skkkks...",
+    "..ssss....",
+    ".bbbbbb.s.",
+    "bbbbbbb.s.",
+    "bbbbbbbks.",
+    "bbbbbbbks.",
+    ".bbbbbb.y.",
+    ".dd..dd...",
+    ".dd..dd...",
+    ".dd..dd...",
+    "ddd..ddd.."]},
+
+  mage:{pal:{p:"#8a4fd6",k:"#f0c090",w:"#ffffff",n:"#8a5a2b",o:"#5fe0ff"},rows:[
+    "....p.....",
+    "...ppp....",
+    "..ppppp...",
+    ".ppppppp..",
+    "...kkk....",
+    "...www.o..",
+    "..ppppp.n.",
+    ".pppppppn.",
+    ".pppppppn.",
+    ".ppppppp..",
+    "..ppppp.n.",
+    "..ppppp...",
+    "..ppppp...",
+    ".pppppppp."]},
+
+  barb:{pal:{h:"#b9a37a",k:"#f0c090",t:"#8a4a2a",d:"#4a3a22",a:"#d9dde8"},rows:[
+    ".h.hh.h...",
+    "..hhhh....",
+    ".hkkkkh...",
+    "..kkkk....",
+    "..kkkk..aa",
+    ".tkkkkt.aa",
+    "tkkkkkkt.a",
+    "tkkkkkkt.a",
+    ".tkkkkt..a",
+    "..tttt...a",
+    "..dd.dd..a",
+    "..dd.dd...",
+    "..dd.dd...",
+    ".ddd.ddd.."]},
+
+  cleric:{pal:{t:"#e8e2d0",k:"#f0c090",y:"#ffd24a",n:"#8a5a2b"},rows:[
+    "..tttt....",
+    ".tttttt...",
+    ".tkkkkt...",
+    ".tkkkkt...",
+    "..tttt....",
+    ".tttttt.n.",
+    "ttyyttttn.",
+    "ttyyttttn.",
+    ".tttttt.n.",
+    ".tttttt...",
+    "..tttt....",
+    "..tttt....",
+    "..tttt....",
+    ".tttttt..."]},
+
+  ranger:{pal:{g:"#3f8f4f",k:"#f0c090",t:"#c9a06a",n:"#6b4a25",d:"#3a2a18"},rows:[
+    "..gggg....",
+    ".gggggg...",
+    ".gkkkkg.n.",
+    ".gkkkkg.n.",
+    "..gggg..n.",
+    ".ttttt.nn.",
+    "tttttt..n.",
+    "tttttt..n.",
+    ".ttttt.nn.",
+    ".tttt...n.",
+    "..dd.dd...",
+    "..dd.dd...",
+    "..dd.dd...",
+    ".ddd.ddd.."]}
+};
+
+/* ==========================================================
+   CONTENT TABLES
+   ========================================================== */
+/* 14 monsters from 7 sprites — classic palette swaps, so a long run keeps
+   throwing new-looking things at the class. */
+const MONSTERS = [
+  {name:"Green Slime",   spr:"slime",  scale:5, hp:0.85, dmg:0.85, bob:2.2},
+  {name:"Frost Slime",   spr:"slime",  scale:5, hp:0.95, dmg:0.95, bob:2.2,
+     recolor:{g:"#5aa9ff",h:"#2f6fbf",m:"#123a5c"}},
+  {name:"Cave Bat",      spr:"bat",    scale:4, hp:0.8,  dmg:1.05, fly:true},
+  {name:"Crimson Bat",   spr:"bat",    scale:4, hp:0.9,  dmg:1.15, fly:true,
+     recolor:{b:"#d6455b",m:"#4a1220"}},
+  {name:"Wisp Ghost",    spr:"ghost",  scale:4, hp:0.95, dmg:1.0,  fly:true, alpha:0.82},
+  {name:"Grave Wisp",    spr:"ghost",  scale:4, hp:1.05, dmg:1.1,  fly:true, alpha:0.82,
+     recolor:{w:"#bff0d8",k:"#1e3a2c"}},
+  {name:"Goblin Sneak",  spr:"goblin", scale:4, hp:1.1,  dmg:1.15},
+  {name:"Hobgoblin",     spr:"goblin", scale:5, hp:1.3,  dmg:1.25,
+     recolor:{g:"#c98a3f",l:"#6b4a2b",d:"#3a2a18"}},
+  {name:"Bone Rattler",  spr:"skel",   scale:4, hp:1.25, dmg:1.25},
+  {name:"Cursed Bones",  spr:"skel",   scale:4, hp:1.35, dmg:1.35,
+     recolor:{b:"#cfe0ff",k:"#101a34",m:"#6a7ba0"}},
+  {name:"Cave Spider",   spr:"spider", scale:4, hp:1.0,  dmg:1.2},
+  {name:"Venom Spider",  spr:"spider", scale:4, hp:1.15, dmg:1.3,
+     recolor:{l:"#6bd63f",b:"#2f5c1a",r:"#ffe066"}},
+  {name:"Mad Mushroom",  spr:"mush",   scale:4, hp:1.05, dmg:1.0},
+  {name:"Death Cap",     spr:"mush",   scale:4, hp:1.2,  dmg:1.3,
+     recolor:{r:"#9a5fd6",w:"#f0e2ff",c:"#cfc0e8"}}
+];
+/* Bosses fill the room — big sprites, big health, one per floor. */
+const BOSSES = [
+  {name:"Goblin Chieftain", spr:"goblin", scale:9,  hp:3.0, dmg:1.5,
+     recolor:{g:"#8fd44f",l:"#a0651f"}},
+  {name:"Spider Queen",     spr:"spider", scale:9,  hp:3.2, dmg:1.6,
+     recolor:{l:"#8a4fd6",b:"#4a2a6a",r:"#ff2a4a"}},
+  {name:"Skeleton King",    spr:"skel",   scale:8,  hp:3.4, dmg:1.6,
+     recolor:{b:"#fff3d0",k:"#2a0f0f",m:"#c9a24a"}},
+  {name:"Elder Wisp",       spr:"ghost",  scale:10, hp:3.5, dmg:1.7, fly:true,
+     recolor:{w:"#cfe4ff",k:"#1a2350"}},
+  {name:"Titan Fungus",     spr:"mush",   scale:9,  hp:3.7, dmg:1.7,
+     recolor:{r:"#e0552f",w:"#d8fff0",c:"#d9c48a"}},
+  {name:"Cave Dragon",      spr:"dragon", scale:8,  hp:4.0, dmg:1.9}
+];
+/* Each floor is its own little ecology, not just a different brick colour. */
+const THEMES = [
+  {name:"Mossy Ruin", wall:"#23402f", wall2:"#1b3325", mortar:"#0d1c14", floor:"#152619", glow:"#ffb055",
+   moss:"#4a8f4a", vine:"#3f7a42", leaf:"#6fbf5a", cap:"#d96a5a", spore:"#a8e08a",
+   vines:9, shrooms:7, grass:16, roots:2, crystals:0, water:0, motes:16},
+
+  {name:"Flooded Cavern", wall:"#1d3a44", wall2:"#162f38", mortar:"#0b1c22", floor:"#122730", glow:"#5fe0d0",
+   moss:"#2f7a72", vine:"#2e6b62", leaf:"#4fbfae", cap:"#6fd6e0", spore:"#8ff0ff",
+   vines:5, shrooms:3, grass:12, roots:1, crystals:0, water:1, motes:20},
+
+  {name:"Fungal Grove", wall:"#2a3b2a", wall2:"#213021", mortar:"#101a10", floor:"#1a2618", glow:"#a8ff6b",
+   moss:"#5aa03f", vine:"#4a8a35", leaf:"#8fd45a", cap:"#e0d24a", spore:"#d8ff8a",
+   vines:4, shrooms:16, grass:10, roots:0, crystals:0, water:0, motes:26},
+
+  {name:"Root Hollow", wall:"#1f4038", wall2:"#18332c", mortar:"#0b1e19", floor:"#142b25", glow:"#46e0a8",
+   moss:"#3f8f6a", vine:"#6b4a2b", leaf:"#5fc48a", cap:"#c98a3f", spore:"#ffd98a",
+   vines:7, shrooms:5, grass:18, roots:5, crystals:0, water:0, motes:14},
+
+  {name:"Crystal Vault", wall:"#26324a", wall2:"#1e293c", mortar:"#0e1420", floor:"#161f2e", glow:"#8fd0ff",
+   moss:"#3a6a8a", vine:"#33607a", leaf:"#6fb0d6", cap:"#a88fff", spore:"#cfe8ff",
+   vines:3, shrooms:4, grass:6, roots:0, crystals:9, water:0, motes:22}
+];
+/* One hero per group. `tint` is the palette slot repainted in the group's colour,
+   so every group can spot themselves in the party line-up. */
+const HERO_CLASSES = [
+  {spr:"knight", tint:"b", title:"Knight"},
+  {spr:"mage",   tint:"p", title:"Mage"},
+  {spr:"ranger", tint:"t", title:"Ranger"},
+  {spr:"barb",   tint:"t", title:"Barbarian"},
+  {spr:"cleric", tint:"t", title:"Cleric"}
+];
+/* Star tiers: base damage, fair thinking time (seconds), and how it reads on screen. */
+const STAR = {
+  1:{dmg:16, pts:1, par:4,  pips:"★☆☆", name:"EASY",     color:"#9bf06a"},
+  2:{dmg:45, pts:3, par:9,  pips:"★★☆", name:"MEDIUM",   color:"#ffd166"},
+  3:{dmg:70, pts:5, par:15, pips:"★★★", name:"ADVANCED", color:"#ff85d6"}
+};
+const DIFFS = {
+  easy:   {label:"Gentle", hi:10, dmgMul:0.7, hpMul:0.8},
+  normal: {label:"Normal", hi:12, dmgMul:1.0, hpMul:1.0},
+  hard:   {label:"Brutal", hi:12, dmgMul:1.45,hpMul:1.3}
+};
+/* Each group carries its own health. Sized so a group answering ~20% wrong
+   survives the lesson and one answering ~50% wrong goes down once or twice. */
+const TEAM_HP = 32;
+const cur = () => S.teams[S.turn];
+const standing = () => S.teams.filter(t => !t.down);
+
+/* Ten clearly separable hues that all hold up against the deep teal ground,
+   and none of which collide with the jade UI accent. */
+const TEAM_COLORS = ["#6ec6ff","#ffd166","#ff8f4d","#ff7bd5","#b98cff","#9bf06a",
+                     "#f2f7f5","#ff6b6b","#d9a066","#a8b4ff","#6ee0d0","#e2e86a"];
+
+/* ==========================================================
+   STATE
+   ========================================================== */
+const S = {
+  screen:"setup",
+  mode:"mixed",
+  tiers:[1,2,3], ramp:true,
+  tierStats:{1:{n:0,ok:0},2:{n:0,ok:0},3:{n:0,ok:0}},
+  tables:[2,5,10],
+  aMin:10, aMax:99, bMin:2, bMax:9,
+  diff:"normal",
+  teams:[],
+  turn:0,
+  hp:100, maxHp:100,
+  floor:1, room:1, roomsPerFloor:4,
+  lessonFloors:4, revive:true, wipes:0, lastMonName:"",
+  showTutorial:false, tut:{on:false, i:0}, tutQ:null, tutPass:false,
+  quality:"high", showFps:false,
+  potions:1,
+  passMode:true, awaitPass:false, lastResult:"",
+  perTurn:"auto", turnQ:0, turnLen:3, turnEasy:false,
+  streak:0, bestStreak:0,
+  mon:null,
+  q:null, input:"", qStart:0,
+  missed:{},
+  asked:0, right:0,
+  busy:true,
+  startedAt:0
+};
+
+/* ==========================================================
+   SOUND (WebAudio, no files)
+   ========================================================== */
+let ac = null, soundOn = true;
+function tone(freq, dur, type, vol, delay){
+  if(!soundOn) return;
+  try{
+    if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)();
+    const t0 = ac.currentTime + (delay||0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type||"square"; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(vol||0.05, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+const SFX = {
+  key:  ()=>tone(520,.05,"square",.03),
+  hit:  ()=>{tone(180,.08,"square",.06);tone(760,.12,"square",.05,.05);},
+  crit: ()=>{tone(220,.08,"sawtooth",.07);tone(880,.16,"square",.06,.06);tone(1180,.18,"square",.05,.14);},
+  wrong:()=>{tone(150,.22,"sawtooth",.06);tone(96,.3,"sawtooth",.05,.1);},
+  die:  ()=>{[660,520,400,300].forEach((f,i)=>tone(f,.14,"square",.05,i*.08));},
+  heal: ()=>{[440,660,880].forEach((f,i)=>tone(f,.14,"triangle",.06,i*.07));},
+  boss: ()=>{[110,110,146,110].forEach((f,i)=>tone(f,.3,"sawtooth",.07,i*.22));},
+  pass: ()=>{tone(587,.1,"triangle",.05);tone(880,.14,"triangle",.05,.1);},
+  win:  ()=>{[523,659,784,1046].forEach((f,i)=>tone(f,.22,"square",.06,i*.11));},
+  lose: ()=>{[392,349,294,196].forEach((f,i)=>tone(f,.35,"sawtooth",.06,i*.2));}
+};
+
+/* ==========================================================
+   CANVAS RENDERER
+   ========================================================== */
+const cv = $("#scene"), ctx = cv.getContext("2d");
+ctx.imageSmoothingEnabled = false;
+let W = 400;                     // logical width follows the screen (see fitCanvas)
+const H = 225, GROUND = 176;
+
+/* Scene anchors are ratios of the logical width, so the layout holds at any
+   aspect instead of drifting left as the canvas widens. */
+function monsterX(){ return Math.round(W * 0.72); }
+function partyX(){ return Math.round(W * ((S.teams && S.teams.length === 1) ? 0.24 : 0.375)); }
+
+/* The scene is authored in a fixed 400x225 space, but a 1080p projector paints it
+   about 3.2x larger. Rendering into a 400x225 buffer and letting the browser
+   stretch it gives uneven pixel widths and mushy damage numbers, so the backing
+   store is sized to an integer multiple of the logical space and every drawing
+   call is scaled by that factor. All game code keeps using 400x225 coordinates. */
+let RS = 0;
+function fitCanvas(){
+  const box = cv.getBoundingClientRect();
+  if(!box.width || !box.height) return;
+
+  /* Match the scene's aspect to the stage exactly — no letterboxing, no
+     stretching. A wider screen simply reveals more of the dungeon. */
+  const newW = Math.max(320, Math.min(820, Math.round(H * (box.width / box.height))));
+  const k = Math.max(1, Math.min(4, Math.floor(box.width / newW)));
+  if(newW === W && k === RS) return;
+
+  W = newW; RS = k;
+  cv.width = W*k; cv.height = H*k;
+  ctx.imageSmoothingEnabled = false;                // reset when the canvas resizes
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+
+  bgCacheFloor = -1;                                // bricks and floor span W
+  scenery.floor = -1;                               // plants are positioned across W
+  vignetteGrad = null; torchGrads = null;           // both are built around W
+  if(S.mon) S.mon.x = monsterX();
+}
+addEventListener("resize", fitCanvas);
+addEventListener("fullscreenchange", fitCanvas);
+fitCanvas();
+let fx = [], partyShake = 0, hurtFlash = 0, heroLunge = 0;
+
+/* Sprites are baked to small offscreen canvases the first time each
+   sprite/scale/recolour combination is needed, then blitted. Drawing ten heroes
+   pixel-by-pixel every frame was ~1000 fillRect calls; this makes it 10 blits. */
+Object.keys(SPR).forEach(k => { SPR[k].id = k; });
+const spriteCache = new Map();
+
+function getSpriteCanvas(sp, scale, pal, flash){
+  const key = sp.id + "|" + scale + "|" + (flash ? "flash" : "") + "|" +
+              (pal ? Object.keys(pal).map(k=>k+pal[k]).join("") : "");
+  let cv = spriteCache.get(key);
+  if(cv) return cv;
+
+  const rows = sp.rows, h = rows.length, w = rows[0].length;
+  cv = document.createElement("canvas");
+  cv.width = w*scale; cv.height = h*scale;
+  const c = cv.getContext("2d");
+  for(let y=0;y<h;y++){
+    const r = rows[y];
+    for(let x=0;x<w;x++){
+      const ch = r[x];
+      if(ch === ".") continue;
+      c.fillStyle = flash ? flash : ((pal && pal[ch]) || sp.pal[ch] || "#f0f");
+      c.fillRect(x*scale, y*scale, scale, scale);
+    }
+  }
+  spriteCache.set(key, cv);
+  return cv;
+}
+
+function drawSprite(sp, cx, by, scale, o){
+  o = o || {};
+  const cv = getSpriteCanvas(sp, scale, o.pal, o.flash);
+  const x0 = Math.round(cx - cv.width/2), y0 = Math.round(by - cv.height);
+  if(o.alpha != null && o.alpha < 1){
+    ctx.save(); ctx.globalAlpha = o.alpha;
+    ctx.drawImage(cv, x0, y0);
+    ctx.restore();
+  } else {
+    ctx.drawImage(cv, x0, y0);
+  }
+}
+
+/* ---------- living dungeon ----------
+   Scenery is generated once per floor from a seeded RNG and then only animated,
+   so plants stay where they grew instead of flickering every frame. */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let scenery = {floor:-1, items:[], motes:[]};
+
+function buildScenery(){
+  const f = S.floor || 1;
+  const th = THEMES[(f-1) % THEMES.length];
+  const r = mulberry32(f * 9871 + 17);
+  const items = [], motes = [];
+  const pick = (lo,hi) => lo + r()*(hi-lo);
+
+  for(let i=0;i<th.vines;i++){
+    const x = Math.round(pick(6, W-6));
+    items.push({t:"vine", x:x, len:Math.round(pick(16,74)), sway:pick(.6,2.2),
+                phase:r()*6.28, leaves:Math.round(pick(2,6))});
+  }
+  for(let i=0;i<th.roots;i++){
+    items.push({t:"root", x:Math.round(pick(-10, W)), y:Math.round(pick(20, GROUND-40)),
+                w:Math.round(pick(60,150)), bend:pick(-18,18), thick:Math.round(pick(2,4))});
+  }
+  for(let i=0;i<th.shrooms;i++){
+    const onWall = r() < 0.35;
+    items.push({t:"shroom",
+                x:Math.round(pick(8, W-8)),
+                y:onWall ? Math.round(pick(40, GROUND-30)) : Math.round(pick(GROUND-2, H-8)),
+                s:Math.round(pick(2,5)), glow:r() < 0.55, phase:r()*6.28});
+  }
+  for(let i=0;i<th.grass;i++){
+    items.push({t:"grass", x:Math.round(pick(2, W-2)), y:Math.round(pick(GROUND-3, H-4)),
+                n:Math.round(pick(3,6)), h:Math.round(pick(3,8)), phase:r()*6.28});
+  }
+  for(let i=0;i<th.crystals;i++){
+    const up = r() < 0.6;
+    items.push({t:"crystal", x:Math.round(pick(6, W-6)),
+                y:up ? Math.round(pick(GROUND-6, H-10)) : Math.round(pick(2, 40)),
+                h:Math.round(pick(8,26)), w:Math.round(pick(3,7)), up:up, phase:r()*6.28});
+  }
+  for(let i=0;i<3;i++) items.push({t:"drip", x:Math.round(pick(20, W-20)), off:r()*3000});
+
+  for(let i=0;i<th.motes;i++){
+    motes.push({x:pick(0,W), y:pick(0,H), sp:pick(3,11), amp:pick(4,16),
+                phase:r()*6.28, size:r()<.25?2:1});
+  }
+  scenery = {floor:f, items:items, motes:motes};
+}
+
+/* ---------- static layer ----------
+   Bricks, moss, floor and roots never move, so they are painted once per floor
+   onto an offscreen canvas and blitted as a single image each frame. This is the
+   difference between ~680 canvas operations per frame and one. */
+let bgCache = null, bgCacheFloor = -1;
+
+function buildBgCache(){
+  if(!bgCache) bgCache = document.createElement("canvas");
+  if(bgCache.width !== W || bgCache.height !== H){ bgCache.width = W; bgCache.height = H; }
+  const c = bgCache.getContext("2d");
+  const th = THEMES[((S.floor||1)-1) % THEMES.length];
+  if(scenery.floor !== (S.floor||1)) buildScenery();
+
+  c.clearRect(0,0,W,H);
+  c.fillStyle = th.mortar; c.fillRect(0,0,W,H);
+  for(let by=0, row=0; by<GROUND-6; by+=11, row++){
+    const off = (row % 2) ? -10 : 0;
+    for(let bx=off; bx<W; bx+=21){
+      const n = ((bx*7 + by*13 + row*31) % 5);
+      c.fillStyle = n < 2 ? th.wall2 : th.wall;
+      c.fillRect(bx, by, 19, 9);
+    }
+  }
+  c.fillStyle = th.floor; c.fillRect(0, GROUND-6, W, H-GROUND+6);
+  c.fillStyle = "rgba(0,0,0,.25)";
+  for(let y=GROUND-6, step=4; y<H; y+=step, step++) c.fillRect(0,y,W,1);
+  c.strokeStyle = "rgba(0,0,0,.22)"; c.lineWidth = 1;
+  for(let i=-6;i<=6;i++){
+    c.beginPath();
+    c.moveTo(W/2 + i*18, GROUND-6);
+    c.lineTo(W/2 + i*54, H);
+    c.stroke();
+  }
+  /* moss along the brick courses */
+  c.fillStyle = th.moss;
+  for(let by=0,row=0; by<GROUND-6; by+=11,row++){
+    for(let bx=(row%2?-10:0); bx<W; bx+=21){
+      const n = (bx*13 + by*7 + row*29) % 11;
+      if(n < 3){
+        c.globalAlpha = .55;
+        c.fillRect(bx + (n%3), by, 6 + n, 2);
+        if(n === 0) c.fillRect(bx+2, by+2, 3, 2);
+        c.globalAlpha = 1;
+      }
+    }
+  }
+  /* roots don't move either */
+  scenery.items.filter(i=>i.t==="root").forEach(it=>{
+    c.strokeStyle = th.vine; c.lineWidth = it.thick;
+    c.beginPath();
+    c.moveTo(it.x, it.y);
+    c.quadraticCurveTo(it.x + it.w/2, it.y + it.bend, it.x + it.w, it.y + it.bend/2);
+    c.stroke();
+    c.strokeStyle = th.moss; c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(it.x, it.y-1);
+    c.quadraticCurveTo(it.x + it.w/2, it.y + it.bend - 1, it.x + it.w, it.y + it.bend/2 - 1);
+    c.stroke();
+  });
+  bgCacheFloor = S.floor || 1;
+}
+
+function drawEcology(t){
+  if(scenery.floor !== (S.floor||1)) buildScenery();
+  drawSceneryItems(t, false);
+}
+
+/* Plants growing nearest the camera are drawn after the fighters, so the party
+   stands among them instead of floating above a flat mat. */
+function drawForeground(t){
+  if(scenery.floor !== (S.floor||1)) return;
+  drawSceneryItems(t, true);
+}
+
+function drawSceneryItems(t, foreground){
+  const th = THEMES[((S.floor||1)-1) % THEMES.length];
+  scenery.items.forEach(it=>{
+    const isFg = (it.t === "grass" || it.t === "shroom") && it.y > GROUND + 11;
+    if(isFg !== foreground) return;
+
+    if(it.t === "root"){
+      ctx.strokeStyle = th.vine; ctx.lineWidth = it.thick;
+      ctx.beginPath();
+      ctx.moveTo(it.x, it.y);
+      ctx.quadraticCurveTo(it.x + it.w/2, it.y + it.bend, it.x + it.w, it.y + it.bend/2);
+      ctx.stroke();
+      ctx.strokeStyle = th.moss; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(it.x, it.y-1);
+      ctx.quadraticCurveTo(it.x + it.w/2, it.y + it.bend - 1, it.x + it.w, it.y + it.bend/2 - 1);
+      ctx.stroke();
+    }
+
+    if(it.t === "vine"){
+      const seg = 6, n = Math.max(2, Math.round(it.len/seg));
+      ctx.strokeStyle = th.vine; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(it.x, 0);
+      for(let i=1;i<=n;i++){
+        const y = i*seg;
+        const dx = Math.sin(t/1100 + it.phase + i*.5) * it.sway * (i/n);
+        ctx.lineTo(it.x + dx, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = th.leaf;
+      for(let i=1;i<=it.leaves;i++){
+        const y = Math.round(it.len * i/(it.leaves+1));
+        const dx = Math.sin(t/1100 + it.phase + (y/seg)*.5) * it.sway * (y/it.len);
+        ctx.fillRect(Math.round(it.x + dx) + (i%2?1:-4), y, 4, 2);
+      }
+    }
+
+    if(it.t === "shroom"){
+      const s = it.s, pulse = .55 + .45*Math.sin(t/700 + it.phase);
+      if(it.glow && S.quality !== "low"){
+        ctx.globalAlpha = .16 * pulse;
+        ctx.fillStyle = th.spore;
+        ctx.beginPath(); ctx.arc(it.x, it.y - s, s*4.5, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = "#d8e8d0";
+      ctx.fillRect(it.x - 1, it.y - s, 2, s);              // stem
+      ctx.fillStyle = th.cap;
+      ctx.fillRect(it.x - s, it.y - s - 2, s*2, 2);         // cap
+      ctx.fillRect(it.x - s + 1, it.y - s - 3, s*2 - 2, 1);
+      if(it.glow){
+        ctx.fillStyle = th.spore;
+        ctx.globalAlpha = .5 + .5*pulse;
+        ctx.fillRect(it.x - s + 1, it.y - s - 2, 1, 1);
+        ctx.fillRect(it.x + s - 2, it.y - s - 2, 1, 1);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    if(it.t === "grass"){
+      ctx.strokeStyle = th.leaf; ctx.lineWidth = 1;
+      for(let i=0;i<it.n;i++){
+        const lean = Math.sin(t/900 + it.phase + i) * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(it.x + i*2 - it.n, it.y);
+        ctx.lineTo(it.x + i*2 - it.n + lean, it.y - it.h + (i%2));
+        ctx.stroke();
+      }
+    }
+
+    if(it.t === "crystal"){
+      const pulse = .6 + .4*Math.sin(t/850 + it.phase);
+      ctx.globalAlpha = .14 * pulse;
+      ctx.fillStyle = th.glow;
+      ctx.beginPath(); ctx.arc(it.x, it.up ? it.y - it.h/2 : it.y + it.h/2, it.h*1.1, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = th.cap;
+      ctx.beginPath();
+      if(it.up){ ctx.moveTo(it.x, it.y - it.h); ctx.lineTo(it.x - it.w, it.y); ctx.lineTo(it.x + it.w, it.y); }
+      else     { ctx.moveTo(it.x, it.y + it.h); ctx.lineTo(it.x - it.w, it.y); ctx.lineTo(it.x + it.w, it.y); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = th.spore; ctx.globalAlpha = .7;
+      ctx.fillRect(it.x - 1, it.up ? it.y - it.h + 2 : it.y + 1, 1, Math.max(2, it.h - 4));
+      ctx.globalAlpha = 1;
+    }
+
+    if(it.t === "drip" && S.quality !== "low"){
+      const cycle = (t + it.off) % 2600;
+      if(cycle < 900){
+        const y = 6 + (cycle/900) * (GROUND - 12);
+        ctx.fillStyle = th.glow; ctx.globalAlpha = .75;
+        ctx.fillRect(it.x, y, 1, 3);
+        ctx.globalAlpha = 1;
+      } else if(cycle < 1150){
+        const r2 = (cycle-900)/250 * 6;
+        ctx.strokeStyle = th.glow; ctx.globalAlpha = .5 - (cycle-900)/250*.5;
+        ctx.beginPath(); ctx.ellipse(it.x, GROUND+3, r2, r2/3, 0, 0, 6.283); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+  });
+
+  if(foreground) return;
+
+  /* standing water on flooded floors */
+  if(th.water && S.quality !== "low"){
+    ctx.fillStyle = "rgba(90,200,210,.16)";
+    ctx.fillRect(0, GROUND+4, W, H-GROUND-4);
+    ctx.strokeStyle = "rgba(160,240,255,.30)"; ctx.lineWidth = 1;
+    for(let i=0;i<5;i++){
+      const y = GROUND + 8 + i*7;
+      const off = Math.sin(t/800 + i*1.3) * 12;
+      ctx.beginPath();
+      ctx.moveTo(W*0.08 + off + i*10, y);
+      ctx.lineTo(W*0.30 + off + i*22, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(W*0.62 - off + i*8, y);
+      ctx.lineTo(W*0.83 - off + i*14, y);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawMotes(t){
+  if(S.quality === "low") return;
+  const th = THEMES[((S.floor||1)-1) % THEMES.length];
+  ctx.fillStyle = th.spore;
+  scenery.motes.forEach(m=>{
+    const y = (m.y - (t/1000)*m.sp) % (H+20);
+    const yy = y < -10 ? y + H + 20 : y;
+    const x = m.x + Math.sin(t/1400 + m.phase) * m.amp;
+    ctx.globalAlpha = .25 + .45*Math.abs(Math.sin(t/900 + m.phase));
+    ctx.fillRect(Math.round(x), Math.round(yy), m.size, m.size);
+  });
+  ctx.globalAlpha = 1;
+}
+
+let vignetteGrad = null, torchGrads = null;
+
+function drawBackground(t){
+  if(bgCacheFloor !== (S.floor||1) || !bgCache) buildBgCache();
+  ctx.drawImage(bgCache, 0, 0);          // one blit instead of ~680 draw calls
+
+  drawEcology(t);
+
+  // torches — gradients built once, flicker rides on globalAlpha
+  if(!torchGrads){
+    torchGrads = [58, W-58].map(tx=>{
+      const g = ctx.createRadialGradient(tx,58,2,tx,58,66);
+      g.addColorStop(0,"rgba(255,180,80,.38)");
+      g.addColorStop(1,"rgba(255,150,50,0)");
+      return {x:tx, g:g};
+    });
+  }
+  const th = THEMES[((S.floor||1)-1) % THEMES.length];
+  torchGrads.forEach((tg,i)=>{
+    const fl = Math.sin(t/90 + i*2.1)*0.5 + Math.sin(t/37 + i)*0.5;
+    ctx.globalAlpha = 0.82 + fl*0.18;
+    ctx.fillStyle = tg.g; ctx.fillRect(tg.x-70,-12,140,150);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#4a3a24"; ctx.fillRect(tg.x-2,58,4,16);
+    ctx.fillStyle = th.glow;   ctx.fillRect(tg.x-3,50+fl,6,9);
+    ctx.fillStyle = "#b6ffe4"; ctx.fillRect(tg.x-1,52+fl,2,5);
+  });
+
+  if(S.quality !== "low"){
+    if(!vignetteGrad){
+      vignetteGrad = ctx.createRadialGradient(W/2,H/2,60,W/2,H/2,W*0.62);
+      vignetteGrad.addColorStop(0,"rgba(0,0,0,0)");
+      vignetteGrad.addColorStop(1,"rgba(0,0,0,.55)");
+    }
+    ctx.fillStyle = vignetteGrad; ctx.fillRect(0,0,W,H);
+  }
+}
+
+function drawHero(team, x, y, scale, t, o){
+  o = o || {};
+  const cls = HERO_CLASSES[team.heroIdx % HERO_CLASSES.length];
+  const pal = {}; pal[cls.tint] = team.color;
+  drawSprite(SPR[cls.spr], x, y, scale, {
+    pal: pal, alpha: o.alpha,
+    flash: hurtFlash > 0 && Math.floor(hurtFlash/70) % 2 === 0 ? "#ff9aa2" : null
+  });
+}
+
+function drawParty(t){
+  if(!S.teams.length) return;
+  const sh = partyShake > 0 ? (Math.random()*4-2) : 0;
+  const n = S.teams.length;
+  const others = S.teams.filter((_,i)=> i !== S.turn);
+
+  /* the groups waiting their turn, crowded together at the back */
+  const x0 = Math.round(W*0.055), span = Math.round(W*0.25);
+  const spacing = others.length > 1 ? Math.min(20, span/(others.length-1)) : 0;
+  others.forEach((team,i)=>{
+    const bob = Math.sin(t/420 + i*1.9) * 1;
+    drawHero(team, x0 + i*spacing + sh, GROUND - (i % 2) * 9 + bob, 2, t, {alpha:0.55});
+  });
+
+  /* the group holding the numpad: front and centre, bigger, and it lunges when it hits */
+  const active = S.teams[S.turn];
+  if(!active) return;
+  const lungeP = heroLunge > 0 ? Math.sin((1 - heroLunge/260) * Math.PI) : 0;
+  const ax = partyX() + lungeP*22 + sh;
+  const scale = n === 1 ? 4 : 3;
+  const bob = Math.sin(t/330) * 1.4;
+  drawHero(active, ax, GROUND + bob, scale, t);
+
+  /* bobbing marker so the class can see which hero is theirs */
+  const my = GROUND - 14*scale - 8 + Math.sin(t/260)*2;
+  ctx.fillStyle = active.color;
+  ctx.beginPath();
+  ctx.moveTo(ax, my + 6); ctx.lineTo(ax - 5, my); ctx.lineTo(ax + 5, my);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawMonster(t){
+  const m = S.mon;
+  if(!m || m.alpha <= 0) return;
+  const d = m.def;
+  const bob = d.fly ? Math.sin(t/200)*5 : Math.sin(t/300)*(d.bob||1);
+  const sx = m.shake > 0 ? (Math.random()*7-3.5) : 0;
+  const y = GROUND - (d.fly ? 34 : 0) + bob + (m.spawn||0);
+  // shadow
+  if(!d.fly){
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.beginPath();
+    ctx.ellipse(m.x+sx, GROUND+2, SPR[d.spr].rows[0].length*d.scale/2.2, 4, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+  drawSprite(SPR[d.spr], m.x + sx, y, d.scale,
+    {alpha: (m.alpha!=null?m.alpha:1) * (d.alpha||1), flash: m.flash>0 ? "#ffffff" : null, pal: d.recolor});
+}
+
+function drawFx(t, dt){
+  for(let i=fx.length-1;i>=0;i--){
+    const e = fx[i];
+    e.t += dt;
+    const p = e.t / e.dur;
+    if(p >= 1){ fx.splice(i,1); continue; }
+    if(e.kind === "float"){
+      ctx.save();
+      ctx.globalAlpha = 1 - p*p;
+      ctx.font = "bold " + (e.size||14) + "px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3; ctx.strokeStyle = "#000";
+      ctx.strokeText(e.text, e.x, e.y - p*34);
+      ctx.fillStyle = e.color;
+      ctx.fillText(e.text, e.x, e.y - p*34);
+      ctx.restore();
+    } else if(e.kind === "slash"){
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+      for(let k=0;k<3;k++){
+        ctx.beginPath();
+        const o = k*10 - 10;
+        ctx.moveTo(e.x-26+o, e.y-30 + p*20);
+        ctx.lineTo(e.x+26+o, e.y+26 + p*20);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if(e.kind === "claw"){
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.strokeStyle = "#ff5f6d"; ctx.lineWidth = 3;
+      for(let k=0;k<3;k++){
+        ctx.beginPath();
+        ctx.moveTo(e.x+24-k*9, e.y-28);
+        ctx.lineTo(e.x-24-k*9, e.y+24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else if(e.kind === "burst"){
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      for(let k=0;k<12;k++){
+        const a = k/12*Math.PI*2, r = p*46;
+        ctx.fillStyle = e.color;
+        ctx.fillRect(e.x + Math.cos(a)*r - 2, e.y + Math.sin(a)*r - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+let last = 0, fpsAcc = 0, fpsFrames = 0, drawAcc = 0, fpsShownAt = 0, padTick = 0;
+function frame(ts){
+  const dt = Math.min(50, ts - last); last = ts;
+  const t0 = performance.now();
+  if((padTick & 63) === 0) fitCanvas();     // catch layout changes ~once a second
+  if(window.__gpReady && (padTick++ & 1) === 0) pollPads(ts);   // poll at 30Hz, not 60   // set once the gamepad section has initialised
+  drawBackground(ts);
+  drawMonster(ts);
+  drawParty(ts);
+  drawForeground(ts);   // near plants overlap the fighters' feet
+  drawMotes(ts);        // spores drift in front of everything
+  drawFx(ts, dt);
+  if(hurtFlash > 0){
+    ctx.fillStyle = "rgba(200,20,20," + (hurtFlash/600) + ")";
+    ctx.fillRect(0,0,W,H);
+    hurtFlash -= dt;
+  }
+  if(partyShake > 0) partyShake -= dt;
+  if(heroLunge > 0) heroLunge -= dt;
+  if(S.mon){
+    if(S.mon.shake > 0) S.mon.shake -= dt;
+    if(S.mon.flash > 0) S.mon.flash -= dt;
+    if(S.mon.spawn > 0) S.mon.spawn = Math.max(0, S.mon.spawn - dt*0.12);
+  }
+
+  /* live meter: separates our drawing cost from the browser's compositing cost */
+  if(S.showFps){
+    drawAcc += performance.now() - t0;
+    fpsAcc += dt; fpsFrames++;
+    if(ts - fpsShownAt > 500 && fpsFrames){
+      const fps = Math.round(1000 / (fpsAcc / fpsFrames));
+      const ms  = (drawAcc / fpsFrames).toFixed(2);
+      const el = document.getElementById("fps");
+      if(el){
+        el.hidden = false;
+        el.innerHTML = fps + " FPS <span>draw " + ms + "ms</span>";
+        el.style.color = fps >= 50 ? "var(--gold)" : fps >= 30 ? "#ffd166" : "var(--red)";
+      }
+      fpsAcc = 0; fpsFrames = 0; drawAcc = 0; fpsShownAt = ts;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function floatText(text, x, y, color, size){
+  fx.push({kind:"float", text:text, x:x, y:y, color:color, size:size||14, t:0, dur:900});
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ==========================================================
+   SETUP SCREEN
+   ========================================================== */
+let teamCount = 2;
+const R_PRESETS = {
+  "1-9":  [1,9,1,9],
+  "2-12": [2,12,2,12],
+  "2d1d": [10,99,2,9],
+  "2d2d": [10,99,10,99]
+};
+function readRanges(){
+  ["aMin","aMax","bMin","bMax"].forEach(id=>{
+    const v = parseInt($("#"+id).value, 10);
+    if(!isNaN(v)) S[id] = Math.max(0, Math.min(999, v));
+  });
+  if(S.aMin > S.aMax){ const t = S.aMin; S.aMin = S.aMax; S.aMax = t; }
+  if(S.bMin > S.bMax){ const t = S.bMin; S.bMin = S.bMax; S.bMax = t; }
+}
+function showSample(){
+  const ex = [];
+  for(let i=0;i<3;i++){
+    const a = randInt(S.aMin,S.aMax), b = randInt(S.bMin,S.bMax);
+    ex.push(a + " × " + b);
+  }
+  $("#rSample").innerHTML = "Example questions: <b>" + ex.join("</b> &nbsp; <b>") + "</b>";
+}
+function buildSetup(){
+  const ms = $("#modeSeg"); ms.innerHTML = "";
+  [["mixed","Mixed ★ difficulty"],["random","Random multiplication"],["tables","Times tables"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.mode === o[0] ? " on" : "");
+    b.textContent = o[1];
+    b.onclick = ()=>{ S.mode = o[0]; buildSetup(); };
+    ms.appendChild(b);
+  });
+  $("#mixField").hidden    = S.mode !== "mixed";
+  $("#rangeField").hidden  = S.mode !== "random";
+  $("#tablesField").hidden = S.mode !== "tables";
+
+  const tch = $("#tierChips"); tch.innerHTML = "";
+  [[1,"12 × 5"],[2,"7 × 8  ·  31 × 3"],[3,"47 × 6  (carrying)"]].forEach(o=>{
+    const t = o[0], st = STAR[t], on = S.tiers.includes(t);
+    const b = document.createElement("button");
+    b.className = "chip" + (on ? " on" : "");
+    b.innerHTML = '<span style="color:' + (on ? "#04231a" : st.color) + '">' + st.pips + "</span> " +
+                  st.name + ' <span style="opacity:.7;font-weight:600">' + o[1] + "</span>";
+    b.onclick = ()=>{
+      const i = S.tiers.indexOf(t);
+      if(i >= 0){ if(S.tiers.length === 1) return; S.tiers.splice(i,1); } else S.tiers.push(t);
+      S.tiers.sort(); buildSetup();
+    };
+    tch.appendChild(b);
+  });
+  const rc = $("#rampChip");
+  rc.className = "chip" + (S.ramp ? " on" : "");
+  rc.textContent = (S.ramp ? "✓ " : "") + "Get harder as you go deeper";
+  rc.onclick = ()=>{ S.ramp = !S.ramp; buildSetup(); };
+  $("#mSample").innerHTML = S.ramp
+    ? "Floor 1 leans easy, deeper floors lean advanced. Every question shows its stars and what it is worth."
+    : "All chosen difficulties appear equally often on every floor.";
+
+  ["aMin","aMax","bMin","bMax"].forEach(id=>{
+    const el = $("#" + id);
+    el.value = S[id];
+    el.oninput = ()=>{ readRanges(); showSample(); };
+  });
+  showSample();
+  document.querySelectorAll("[data-rpre]").forEach(b=>{
+    b.onclick = ()=>{
+      const p = R_PRESETS[b.dataset.rpre];
+      S.aMin = p[0]; S.aMax = p[1]; S.bMin = p[2]; S.bMax = p[3];
+      buildSetup();
+    };
+  });
+
+  const tc = $("#tableChips"); tc.innerHTML = "";
+  for(let n=2;n<=12;n++){
+    const b = document.createElement("button");
+    b.className = "chip" + (S.tables.includes(n) ? " on" : "");
+    b.textContent = "×" + n; b.dataset.n = n;
+    b.onclick = ()=>{
+      const i = S.tables.indexOf(n);
+      if(i >= 0) S.tables.splice(i,1); else S.tables.push(n);
+      b.classList.toggle("on");
+    };
+    tc.appendChild(b);
+  }
+  document.querySelectorAll("[data-preset]").forEach(b=>{
+    b.onclick = ()=>{
+      const p = b.dataset.preset;
+      S.tables = p==="easy" ? [2,5,10] : p==="mid" ? [3,4,6,7,8,9]
+               : p==="all" ? [2,3,4,5,6,7,8,9,10,11,12] : [];
+      buildSetup();
+    };
+  });
+  const ts = $("#teamSeg"); ts.innerHTML = "";
+  [1,2,3,4,5,6,7,8,9,10,11,12].forEach(n=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (teamCount===n ? " on" : "");
+    b.textContent = n;
+    b.onclick = ()=>{ teamCount = n; buildSetup(); };
+    ts.appendChild(b);
+  });
+  const ps = $("#passSeg"); ps.innerHTML = "";
+  [["on","Just one — we pass it"],["off","One per group"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + ((S.passMode ? "on" : "off") === o[0] ? " on" : "");
+    b.textContent = o[1];
+    b.onclick = ()=>{ S.passMode = (o[0] === "on"); buildSetup(); };
+    ps.appendChild(b);
+  });
+  const pt = $("#perTurnSeg"); pt.innerHTML = "";
+  [["auto","★☆☆ = 3 &nbsp; ★★☆ ★★★ = 1"],[1,"1"],[2,"2"],[3,"3"],[4,"4"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.perTurn === o[0] ? " on" : "");
+    b.innerHTML = o[1];
+    b.title = o[0] === "auto"
+      ? "Easy questions come three at a time; a medium or hard one is a turn on its own"
+      : o[0] + " question" + (o[0]>1?"s":"") + " before the numpad moves";
+    b.onclick = ()=>{ S.perTurn = o[0]; buildSetup(); };
+    pt.appendChild(b);
+  });
+  const ls = $("#lenSeg"); ls.innerHTML = "";
+  [[3,"~35 min"],[4,"~50 min"],[5,"~70 min"],[6,"~85 min"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.lessonFloors === o[0] ? " on" : "");
+    b.innerHTML = o[1] + '<br><span style="font-size:11px;opacity:.7;font-weight:600">' + o[0] + " floors</span>";
+    b.onclick = ()=>{ S.lessonFloors = o[0]; buildSetup(); };
+    ls.appendChild(b);
+  });
+  const rs = $("#reviveSeg"); rs.innerHTML = "";
+  [[true,"Rescue check"],[false,"Up at next floor"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.revive === o[0] ? " on" : "");
+    b.textContent = o[1];
+    b.onclick = ()=>{ S.revive = o[0]; buildSetup(); };
+    rs.appendChild(b);
+  });
+  const tus = $("#tutSeg"); tus.innerHTML = "";
+  [[false,"Skip it"],[true,"Yes — teach them"]].forEach(o=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.showTutorial === o[0] ? " on" : "");
+    b.textContent = o[1];
+    b.onclick = ()=>{ S.showTutorial = o[0]; buildSetup(); };
+    tus.appendChild(b);
+  });
+  const ds = $("#diffSeg"); ds.innerHTML = "";
+  Object.keys(DIFFS).forEach(k=>{
+    const b = document.createElement("button");
+    b.className = "chip" + (S.diff===k ? " on" : "");
+    b.textContent = DIFFS[k].label;
+    b.onclick = ()=>{ S.diff = k; buildSetup(); };
+    ds.appendChild(b);
+  });
+  const ni = $("#nameInputs");
+  const old = Array.from(ni.querySelectorAll("input")).map(i=>i.value);
+  ni.innerHTML = "";
+  for(let i=0;i<teamCount;i++){
+    const wrap = document.createElement("div"); wrap.className = "nwrap";
+    const inp = document.createElement("input");
+    inp.className = "ninput"; inp.maxLength = 14;
+    inp.placeholder = "Group " + (i+1);
+    inp.value = old[i] || "";
+    inp.style.borderColor = TEAM_COLORS[i];
+    const cap = document.createElement("div");
+    cap.className = "ncap";
+    cap.innerHTML = '<span class="dot" style="background:' + TEAM_COLORS[i] + '"></span>' +
+                    HERO_CLASSES[i % HERO_CLASSES.length].title;
+    wrap.appendChild(inp); wrap.appendChild(cap);
+    ni.appendChild(wrap);
+  }
+}
+buildSetup();
+
+$("#startBtn").onclick = ()=>{
+  if(S.mode === "tables" && S.tables.length === 0){ alert("Pick at least one times table!"); return; }
+  if(S.mode === "random") readRanges();
+  S.tables.sort((a,b)=>a-b);
+  const names = Array.from($("#nameInputs").querySelectorAll("input"));
+  S.teams = names.map((inp,i)=>({
+    name: (inp.value.trim() || "Group " + (i+1)),
+    color: TEAM_COLORS[i], heroIdx: i, right:0, wrong:0, dmg:0, points:0
+  }));
+  if(S.showTutorial) tutStart(); else startRun();
+};
+
+/* ==========================================================
+   RUN / BATTLE FLOW
+   ========================================================== */
+function startRun(){
+  const d = DIFFS[S.diff];
+  S.floor = 1; S.room = 1;
+  S.potions = 1; S.streak = 0; S.bestStreak = 0; S.turn = 0;
+  S.missed = {}; S.asked = 0; S.right = 0; S.rescue = null;
+  S.awaitPass = false; S.lastResult = ""; S.turnQ = 0; $("#pass").hidden = true;
+  S.tierStats = {1:{n:0,ok:0},2:{n:0,ok:0},3:{n:0,ok:0}};
+  S.wipes = 0; S.lastMonName = "";
+  S.teams.forEach(t=>{
+    t.right=0; t.wrong=0; t.dmg=0; t.downs=0; t.saves=0; t.points=0;
+    t.maxHp = TEAM_HP; t.hp = TEAM_HP; t.down = false; t.grace = false;
+  });
+  S.startedAt = Date.now();
+  S.screen = "game";
+  $("#setup").hidden = true; $("#over").hidden = true; $("#game").hidden = false;
+  buildPad(); renderTeams(); updateHud();
+  spawnMonster();
+  nextQuestion();
+}
+
+function scaleUp(){ return 1 + 0.26*(S.floor-1); }
+
+function spawnMonster(){
+  const d = DIFFS[S.diff];
+  const isBoss = S.room > S.roomsPerFloor;
+  let def;
+  if(isBoss){
+    def = BOSSES[(S.floor-1) % BOSSES.length];
+  } else {
+    do { def = MONSTERS[Math.floor(Math.random()*MONSTERS.length)]; }
+    while(MONSTERS.length > 1 && def.name === S.lastMonName);
+    S.lastMonName = def.name;
+  }
+  const maxHp = Math.round(112 * def.hp * scaleUp() * d.hpMul);
+  S.mon = {
+    def: def, boss: isBoss,
+    hp: maxHp, maxHp: maxHp,
+    x: monsterX(), alpha: 1, flash: 0, shake: 0, spawn: 60
+  };
+  $("#monname").textContent = (isBoss ? "☠ " : "") + def.name.toUpperCase() + (isBoss ? " ☠" : "");
+  updateMonBar();
+  if(isBoss){ SFX.boss(); banner("BOSS FIGHT!", "#ff5f6d", 1100); }
+  updateHud();
+}
+
+/* Called after every resolved question. A group keeps the numpad until it has
+   answered S.perTurn questions (one per student), then it moves on. */
+function advanceQuestionFlow(){
+  if(S.tut.on) return;      // the tutorial script drives its own pacing
+  S.turnQ++;
+  if(S.turnQ >= S.turnLen){ S.turnQ = 0; advanceTurn(); }
+  nextQuestion();
+}
+
+function banner(text, color, ms){
+  const b = $("#banner");
+  b.textContent = text; b.style.color = color; b.classList.add("show");
+  setTimeout(()=>b.classList.remove("show"), ms || 900);
+}
+
+/* -------- question generation (weighted toward missed facts) -------- */
+let lastKey = "";
+function randInt(lo, hi){ return lo + Math.floor(Math.random()*(hi-lo+1)); }
+
+/* ---- star rating: how hard is this question, really? ----
+   1★ easy fact          (×2, ×5, ×10, or a small product)
+   2★ medium             (tricky table fact like 7×8, or 2-digit × 1-digit with no carrying)
+   3★ advanced           (2-digit × 1-digit WITH carrying, or 2-digit × 2-digit)          */
+function starsFor(a, b){
+  const twoDigit = (a > 12 ? 1 : 0) + (b > 12 ? 1 : 0);
+  if(twoDigit >= 2) return 3;
+  if(twoDigit === 1){
+    const big = a > 12 ? a : b, sm = a > 12 ? b : a;
+    const carries = (big % 10) * sm > 9 || Math.floor(big / 10) * sm > 9;
+    return carries ? 3 : 2;
+  }
+  if(a <= 2 || b <= 2 || a === 5 || b === 5 || a === 10 || b === 10 || a*b <= 24) return 1;
+  return 2;
+}
+
+/* one generator per star tier */
+function genTier(t){
+  if(t === 1){
+    const b = [2,5,10][randInt(0,2)], a = randInt(2,12);
+    return Math.random() < 0.5 ? [a,b] : [b,a];
+  }
+  if(t === 2){
+    if(Math.random() < 0.5){
+      const set = [3,4,6,7,8,9,11,12];
+      return [set[randInt(0,set.length-1)], set[randInt(0,set.length-1)]];
+    }
+    for(let i=0;i<40;i++){                      // 2-digit × 1-digit, no carrying
+      const b = randInt(2,4), a = randInt(11,49);
+      if((a % 10) * b <= 9 && Math.floor(a / 10) * b <= 9) return [a,b];
+    }
+    return [21,3];
+  }
+  for(let i=0;i<40;i++){                        // 2-digit × 1-digit, carrying required
+    const b = randInt(3,9), a = randInt(13,99);
+    if((a % 10) * b > 9) return [a,b];
+  }
+  return [47,6];
+}
+/* keep the generated question honest: it must actually rate as that tier */
+function genQuestionOfTier(t){
+  for(let i=0;i<25;i++){ const p = genTier(t); if(starsFor(p[0],p[1]) === t) return p; }
+  return genTier(t);
+}
+
+/* Which tier to serve next. With "harder as you go deeper" on, the blend
+   shifts toward 3★ on later floors. */
+function pickTier(){
+  const on = S.tiers.length ? S.tiers : [1,2,3];
+  const w = !S.ramp ? [1,1,1]
+          : S.floor <= 1 ? [3,2,1]
+          : S.floor === 2 ? [2,3,2]
+          : S.floor === 3 ? [1,3,3] : [1,2,4];
+  const pool = [];
+  on.forEach(t => { for(let i=0;i<w[t-1];i++) pool.push(t); });
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function rollQuestion(){
+  if(S.mode === "mixed")  return genQuestionOfTier(pickTier());
+  if(S.mode === "tables"){
+    const hi = DIFFS[S.diff].hi;
+    return [randInt(1,hi), S.tables[Math.floor(Math.random()*S.tables.length)]];
+  }
+  return [randInt(S.aMin, S.aMax), randInt(S.bMin, S.bMax)];
+}
+
+function nextQuestion(){
+  let a, b;
+  if(S.tut.on && S.tutQ){                    // the tutorial picks its own questions
+    a = S.tutQ[0]; b = S.tutQ[1]; S.tutQ = null;
+    lastKey = a + "x" + b;
+    const s = starsFor(a,b);
+    S.q = {a:a, b:b, ans:a*b, key:lastKey, stars:s, par:STAR[s].par};
+    S.input = "";
+    $("#answer").className = "mono"; $("#answer").textContent = "";
+    renderTeams();
+    const tm = S.teams[S.turn];
+    $("#turn").textContent = tm.name.toUpperCase() +
+      (S.turnLen > 1 ? " — " + (S.turnQ + 1) + "/" + S.turnLen : "");
+    $("#turn").style.color = tm.color;
+    if(S.tutPass) showPass(tm); else beginTurn();
+    return;
+  }
+  /* Bring back a fact they got wrong ~30% of the time. Cheap for huge ranges. */
+  /* A rescue attempt is always a gentle 1-star question — it has to be winnable. */
+  if(S.rescue && !S.tut.on){
+    const p = genQuestionOfTier(1);
+    a = p[0]; b = p[1];
+    lastKey = a + "x" + b;
+    S.q = {a:a, b:b, ans:a*b, key:lastKey, stars:1, par:STAR[1].par, rescue:true};
+    S.turnLen = 1; S.turnEasy = false;
+    S.input = "";
+    $("#answer").className = "mono"; $("#answer").textContent = "";
+    renderTeams();
+    const rt = S.teams[S.rescue.target], tm = cur();
+    $("#turn").innerHTML =
+      '<span class="gbadge" style="background:' + tm.color + '">' + (S.turn+1) + '</span>' +
+      '<span class="saveicon">➜ ❤ ➜</span>' +
+      '<span class="gbadge down" style="background:' + rt.color + '">' + (S.rescue.target+1) + '</span>';
+    if(S.passMode && S.teams.length > 1 && S.turnQ === 0) showPass(tm); else beginTurn();
+    return;
+  }
+
+  const missKeys = Object.keys(S.missed).filter(k => S.missed[k] > 0);
+  if(missKeys.length && Math.random() < 0.3){
+    const p = missKeys[Math.floor(Math.random()*missKeys.length)].split("x");
+    a = +p[0]; b = +p[1];
+  } else {
+    const r = rollQuestion(); a = r[0]; b = r[1];
+  }
+  if(a + "x" + b === lastKey){ const r = rollQuestion(); a = r[0]; b = r[1]; }
+
+  /* Inside an easy turn, keep the follow-up questions easy too, so three
+     quick facts stay three quick facts. */
+  if(S.turnEasy && S.turnQ > 0 && starsFor(a,b) !== 1){
+    for(let i=0;i<12;i++){
+      const r2 = rollQuestion();
+      if(starsFor(r2[0], r2[1]) === 1){ a = r2[0]; b = r2[1]; break; }
+    }
+  }
+
+  lastKey = a + "x" + b;
+  const stars = starsFor(a, b);
+  S.q = {a:a, b:b, ans:a*b, key:lastKey, stars:stars, par:STAR[stars].par};
+
+  /* ★☆☆ → the whole group answers three; ★★☆ or ★★★ → one and pass on. */
+  if(S.turnQ === 0){
+    if(S.perTurn === "auto"){
+      S.turnEasy = (stars === 1);
+      S.turnLen  = S.turnEasy ? 3 : 1;
+    } else {
+      S.turnEasy = false;
+      S.turnLen  = S.perTurn;
+    }
+  }
+  S.input = "";
+  $("#answer").className = "mono"; $("#answer").textContent = "";
+  renderTeams();
+  const team = S.teams[S.turn];
+  setTurnLine(team);
+
+  /* The numpad only travels at the start of a group's turn. */
+  if(S.passMode && S.teams.length > 1 && S.turnQ === 0) showPass(team);
+  else beginTurn();
+}
+
+/* The numpad is still travelling across the room: hide the question and
+   hold the clock until the group says they have it. */
+function showPass(team){
+  S.awaitPass = true; S.busy = true;
+  $("#question").innerHTML = "? &times; ?";
+  $("#stars").innerHTML = "";
+  $("#feedback").textContent = "";
+  const p = $("#pass");
+  const nextT = S.teams[(S.turn + 1) % S.teams.length];
+  let pips = "";
+  for(let i=0;i<S.turnLen;i++) pips += '<span class="ppip"></span>';
+  p.innerHTML =
+    '<div id="passLast">' + (S.lastResult || "") + '</div>' +
+    '<div id="passRow">' +
+      '<span id="passHand">🎮</span><span id="passArrow">➜</span>' +
+      '<span id="passBadge" style="background:' + team.color + '">' + (S.turn+1) + '</span>' +
+    '</div>' +
+    '<div id="passName" style="color:' + team.color + '">' + escapeHtml(team.name) + '</div>' +
+    '<div id="passPips">' + pips + '</div>' +
+    '<button class="passBtn" id="passBtn"><span class="kbd">⏎</span> ENTER</button>' +
+    '<div id="passNext">' +
+      '<span class="nextlbl">next</span>' +
+      '<span class="gbadge sm" style="background:' + nextT.color + '">' +
+        ((S.turn + 1) % S.teams.length + 1) + '</span></div>';
+  p.hidden = false;
+  $("#passBtn").onclick = beginTurn;
+  SFX.pass();
+}
+
+/* The group has the numpad: reveal the question and start the clock. */
+function beginTurn(){
+  const wasPassStep = S.awaitPass;
+  S.awaitPass = false;
+  $("#pass").hidden = true;
+  $("#feedback").textContent = "";
+  const st = STAR[S.q.stars];
+  $("#stars").innerHTML = '<span style="color:' + st.color + '">' + st.pips + '</span>' +
+                          '<span class="sdmg">⚔ ' + st.dmg + '</span>' +
+                          '<span class="spts">+' + st.pts + '</span>';
+  $("#question").innerHTML = S.q.a + " &times; " + S.q.b;
+  $("#answer").className = "mono"; $("#answer").textContent = S.input;
+  S.qStart = performance.now();
+  S.busy = false;
+  if(wasPassStep && S.tut.on) tutPassDone();
+}
+
+/* -------- input -------- */
+function press(ch){
+  if(S.busy) return;
+  if(S.input.length >= 6) return;
+  if(S.input === "" && ch === "0") return;
+  S.input += ch;
+  $("#answer").textContent = S.input;
+  SFX.key();
+}
+function del(){
+  if(S.busy) return;
+  S.input = S.input.slice(0,-1);
+  $("#answer").textContent = S.input;
+}
+function clearIn(){ if(!S.busy){ S.input=""; $("#answer").textContent=""; } }
+
+async function submit(){
+  if(S.busy || S.input === "" || !S.q) return;
+  S.busy = true;
+  const secs = (performance.now() - S.qStart)/1000;
+  const val = parseInt(S.input,10);
+  const team = S.teams[S.turn];
+  S.asked++;
+  const ts = S.tierStats[S.q.stars];
+  ts.n++;
+  if(val === S.q.ans){ ts.ok++; await onCorrect(secs, team); }
+  else await onWrong(val, team);
+}
+
+async function onCorrect(secs, team){
+  S.right++; team.right++;
+  team.points = (team.points || 0) + STAR[S.q.stars].pts;
+  S.streak++; if(S.streak > S.bestStreak) S.bestStreak = S.streak;
+  if(S.missed[S.q.key]) S.missed[S.q.key]--;
+
+  const st = STAR[S.q.stars], par = st.par;
+  let dmg = st.dmg;
+  if(secs < par) dmg += Math.round(st.dmg * 0.35);
+  else if(secs < par*2) dmg += Math.round(st.dmg * 0.15);
+  dmg += Math.min(S.streak, 8) * 2;
+  const crit = secs < par*0.6 && S.streak >= 3;
+  if(crit) dmg = Math.round(dmg * 2);
+  team.dmg += dmg;
+
+  $("#answer").className = "mono ok";
+  $("#feedback").style.color = "var(--green)";
+  $("#feedback").innerHTML = (crit ? "★ " : "") + "⚔ " + dmg + (secs < par ? " ⚡" : "");
+  S.lastResult = '<span class="rdot" style="background:' + team.color + '">' + (S.turn+1) + '</span>' +
+                 '<b class="rgood">⚔ ' + dmg + '</b>' + (crit ? ' <b class="rgood">★</b>' : "");
+  crit ? SFX.crit() : SFX.hit();
+
+  const m = S.mon;
+  heroLunge = 260;
+  fx.push({kind:"slash", x:m.x, y:GROUND-30, t:0, dur:320});
+  m.flash = 180; m.shake = 300;
+  floatText("-" + dmg, m.x, GROUND-64, crit ? "#46e0a8" : "#ffffff", crit ? 20 : 15);
+  if(S.streak >= 3) floatText(S.streak + "x STREAK", Math.round(W*0.18), 60, "#46e0a8", 11);
+
+  m.hp = Math.max(0, m.hp - dmg);
+  updateMonBar(); updateHud();
+  await sleep(520);
+
+  if(S.rescue) await rescueSucceeded(team);
+  if(m.hp <= 0) await monsterDefeated();
+  if(S.tut.on){ tutAfterAnswer(true); return; }
+  advanceQuestionFlow();
+}
+
+async function onWrong(val, team){
+  team.wrong++;
+  S.streak = 0;
+  S.missed[S.q.key] = (S.missed[S.q.key] || 0) + 1;
+
+  $("#answer").className = "mono bad";
+  $("#feedback").style.color = "var(--red)";
+  $("#feedback").innerHTML = '✗ &nbsp; ' + S.q.a + " &times; " + S.q.b + " = <b>" + S.q.ans + "</b>";
+  S.lastResult = '<span class="rdot" style="background:' + team.color + '">' + (S.turn+1) + '</span>' +
+                 '<b class="rbad">✗</b> <span class="req">' + S.q.a + " × " + S.q.b +
+                 ' = <b>' + S.q.ans + "</b></span>";
+  SFX.wrong();
+
+  const d = DIFFS[S.diff];
+  let dmg = Math.round((4 + S.floor*1.4) * S.mon.def.dmg * d.dmgMul * mercyMul());
+  if(S.mon.boss) dmg = Math.round(dmg * 1.15);
+  if(team.grace){ team.grace = false; dmg = 0; }
+  team.hp = Math.max(0, team.hp - dmg);
+
+  fx.push({kind:"claw", x:partyX(), y:GROUND-36, t:0, dur:340});
+  if(dmg > 0) floatText("-" + dmg + " HP", partyX(), GROUND-58, "#ff5f6d", 16);
+  else { floatText("SHAKEN OFF!", partyX(), GROUND-58, "#9bf06a", 13); }
+  partyShake = 320; hurtFlash = 380;
+  updateHud();
+  await sleep(1500);
+
+  if(S.tut.on){ tutAfterAnswer(false); return; }
+
+  /* A failed rescue attempt costs the monster's health back, not the rescuer's. */
+  if(S.rescue){
+    S.rescue.attempts++;
+    if(S.wipes < 4){
+      const heal = Math.round(S.mon.maxHp * 0.10);
+      S.mon.hp = Math.min(S.mon.maxHp, S.mon.hp + heal);
+      updateMonBar();
+      floatText("+" + heal, S.mon.x, GROUND-64, "#ff9aa2", 15);
+      banner("THE MONSTER RECOVERS!", "#ff5f6d", 1000);
+    } else {
+      banner("STILL DOWN — NEXT GROUP!", "#46e0a8", 1000);
+    }
+    await sleep(900);
+    if(!standing().length){ gameOver(false); return; }
+    S.turnQ = 0; advanceTurn(); nextQuestion();   // one save attempt per group
+    return;
+  }
+
+  if(team.hp <= 0) { await downGroup(team); return; }
+  advanceQuestionFlow();
+}
+
+/* ---------- a group falls, the next group is asked to save them ---------- */
+async function downGroup(team){
+  team.down = true; team.downs++; S.wipes++; S.streak = 0;
+  SFX.lose();
+  renderTeams(); updateHud();
+  banner(team.name.toUpperCase() + " HAS FALLEN!", "#ff5f6d", 1300);
+  await sleep(1300);
+
+  if(!standing().length){ gameOver(false); return; }   // nobody left to save them
+
+  /* a fallen group's turn ends there and then — the numpad moves on */
+  S.turnQ = 0; advanceTurn();
+
+  if(S.revive){
+    S.rescue = {target:S.teams.indexOf(team), attempts:0};
+    banner("SAVE " + team.name.toUpperCase() + "!", "#46e0a8", 1500);
+    await sleep(1200);
+  }
+  nextQuestion();
+}
+
+async function rescueSucceeded(saver){
+  const t = S.teams[S.rescue.target];
+  t.down = false;
+  t.hp = Math.max(1, Math.round(t.maxHp * 0.75));
+  t.grace = true;                       // next miss is shaken off, not fatal
+  saver.saves++;
+  S.rescue = null;
+  SFX.heal();
+  renderTeams(); updateHud();
+  banner(t.name.toUpperCase() + " IS BACK! — " + t.hp + " HP", "#9bf06a", 1600);
+  await sleep(1400);
+}
+
+/* Mercy: the more the class falls, the softer the monsters hit. Without this
+   a struggling class spirals — falls beget rescue questions beget more falls. */
+function mercyMul(){ return Math.max(0.55, 1 - 0.05 * S.wipes); }
+
+async function monsterDefeated(){
+  const m = S.mon;
+  SFX.die();
+  fx.push({kind:"burst", x:m.x, y:GROUND-30, color:"#46e0a8", t:0, dur:600});
+  for(let i=0;i<10;i++){ m.alpha = 1 - i/10; await sleep(45); }
+  m.alpha = 0;
+  const wasBoss = m.boss;
+  S.mon = null;
+  if(S.tut.on){
+    banner("TRAINING COMPLETE!", "#9bf06a", 1600);
+    SFX.win();
+    await sleep(1500);
+    tutEnd();
+    return;
+  }
+  banner(wasBoss ? "FLOOR CLEARED!" : "MONSTER SLAIN!", "#9bf06a", 1100);
+  await sleep(900);
+
+  if(wasBoss && S.floor >= S.lessonFloors){
+    gameOver(false, true);          // final boss down — dungeon cleared
+    return;
+  }
+  if(wasBoss){
+    SFX.win();
+    S.floor++; S.room = 1;
+    S.potions++;
+    /* clearing a floor patches up every group and lifts anyone still down */
+    const heal = 5;
+    S.teams.forEach(t=>{
+      if(t.down){ t.down = false; t.hp = Math.max(1, Math.round(t.maxHp * 0.5)); }
+      else t.hp = Math.min(t.maxHp, t.hp + heal);
+    });
+    S.rescue = null;
+    banner("FLOOR " + S.floor + "  •  +" + heal + " HP  •  +1 POTION", "#46e0a8", 1800);
+    SFX.heal();
+    updateHud();
+    await sleep(1700);
+  } else {
+    S.room++;
+    const ct = cur();
+    if(S.streak >= 5 && ct && ct.hp < ct.maxHp){
+      const heal = 4; ct.hp = Math.min(ct.maxHp, ct.hp + heal);
+      floatText("+" + heal + " HP", partyX(), GROUND-70, "#9bf06a", 14);
+      updateHud();
+    }
+    await sleep(250);
+  }
+  spawnMonster();
+}
+
+/* Downed groups are skipped until somebody saves them. */
+function advanceTurn(){
+  if(S.teams.length < 2) return;
+  for(let i=0;i<S.teams.length;i++){
+    S.turn = (S.turn + 1) % S.teams.length;
+    if(!S.teams[S.turn].down) return;
+  }
+}
+
+function usePotion(){
+  const t = cur();
+  if((S.busy && !S.awaitPass) || S.potions <= 0 || !t || t.hp >= t.maxHp) return;
+  S.potions--;
+  const heal = Math.min(12, t.maxHp - t.hp);
+  t.hp += heal;
+  floatText("+" + heal + " HP", partyX(), GROUND-70, "#9bf06a", 18);
+  SFX.heal(); banner("POTION — " + t.name.toUpperCase(), "#9bf06a", 800);
+  renderTeams(); updateHud();
+}
+
+/* ==========================================================
+   TUTORIAL LEVEL — a scripted practice room against a straw dummy.
+   Steps either wait for a click ("btn") or for the class to actually
+   do the thing ("await"), so nobody is reading, they're playing.
+   ========================================================== */
+const TUT = [
+  {msg:"Welcome to the training room. Your whole class is <b>one party of adventurers</b> — you fight monsters by answering multiplication.",
+   btn:"LET'S GO"},
+  {msg:"Meet the <b>Training Dummy</b>. The red bar is its health. Empty it and the room is yours.",
+   btn:"GOT IT", target:"#monbar"},
+  {msg:"The green bar is the health of the group holding the numpad. A wrong answer takes a bite out of <b>their</b> health, not everyone's.",
+   btn:"GOT IT", target:"#hpBar"},
+  {msg:"Careful — <b>each group has its own health</b>. The bar up here belongs to whoever is holding the numpad, and every group's health is listed on the left.",
+   btn:"GOT IT", target:"#side"},
+  {msg:"This is your route to the final boss. Four rooms then a boss on every floor — the <b>♛ crown</b> is the last fight.",
+   btn:"GOT IT", target:"#map"},
+  {msg:"Every question is rated with <b>stars</b>. More stars means a harder question — and a much bigger hit.",
+   btn:"READY", target:"#stars", forceQ:[2,5]},
+  {msg:"Type the answer on the numpad, then press <b>Enter</b> to attack. Go on — try this one.",
+   await:"correct", target:"#pad", forceQ:[2,5]},
+  {msg:"Direct hit! Answer quickly to hit harder, and <b>three right in a row</b> starts landing critical hits.",
+   btn:"NICE", target:"#monbar"},
+  {msg:"Now see what a miss costs. Type a <b>wrong</b> answer on purpose and press Enter.",
+   await:"wrong", target:"#pad", forceQ:[10,3]},
+  {msg:"That's a miss: the monster hits back and <b>that group</b> loses health. The right answer is always shown, so nobody is left stuck. If a group ever falls, the next group gets one easy question to save them.",
+   btn:"UNDERSTOOD", target:"#hpBar"},
+  {msg:"After <b>three questions</b> — one per student — the numpad moves on. The screen names the next group, hides the question and stops the clock while it travels. Try the hand-off now.",
+   await:"pass", needsTeams:2, forceQ:[5,5]},
+  {msg:"That's everything. <b>Finish the dummy off</b> and the real dungeon begins.",
+   await:"kill", target:"#pad", forceQ:[5,5]}
+];
+
+function tutClearGlow(){
+  document.querySelectorAll(".tut-glow").forEach(el=>el.classList.remove("tut-glow"));
+}
+
+function tutStart(){
+  S.tut = {on:true, i:0};
+  S.screen = "game";
+  $("#setup").hidden = true; $("#over").hidden = true; $("#game").hidden = false;
+  S.floor = 1; S.room = 1; S.turn = 0; S.turnQ = 0;
+  S.potions = 1; S.streak = 0; S.wipes = 0; S.asked = 0; S.right = 0; S.rescue = null;
+  S.teams.forEach(t=>{ t.maxHp = TEAM_HP; t.hp = TEAM_HP; t.down = false;
+                       t.downs = t.downs||0; t.saves = t.saves||0; });
+  S.missed = {}; S.awaitPass = false; S.lastResult = ""; S.tutPass = false;
+  $("#pass").hidden = true;
+  buildPad(); renderTeams(); updateHud();
+
+  const maxHp = 140;
+  S.mon = {def:{name:"Training Dummy", spr:"dummy", scale:5, hp:1, dmg:0.8},
+           boss:false, hp:maxHp, maxHp:maxHp, x:monsterX(), alpha:1, flash:0, shake:0, spawn:60};
+  $("#monname").textContent = "TRAINING DUMMY";
+  updateMonBar();
+  tutShow();
+}
+
+function tutShow(){
+  const st = TUT[S.tut.i];
+  if(!st){ tutEnd(); return; }
+  if(st.needsTeams && S.teams.length < st.needsTeams){ S.tut.i++; tutShow(); return; }
+
+  tutClearGlow();
+  if(st.target){ const el = $(st.target); if(el) el.classList.add("tut-glow"); }
+
+  $("#coachMsg").innerHTML = st.msg;
+  $("#coach").hidden = false;
+  const btn = $("#coachBtn");
+  btn.hidden = !st.btn;
+  if(st.btn) btn.textContent = st.btn;
+
+  if(st.await === "kill" && S.mon){ S.mon.hp = 1; updateMonBar(); }
+
+  if(st.await === "pass"){
+    /* drive a real hand-off: next group, fresh turn */
+    S.tutPass = true; S.turnQ = 0; advanceTurn();
+    S.tutQ = st.forceQ; nextQuestion();
+    S.busy = true;                       // beginTurn() releases it
+  } else if(st.await){
+    S.tutQ = st.forceQ; nextQuestion();
+    S.busy = false;                      // let them answer
+  } else {
+    if(st.forceQ){ S.tutQ = st.forceQ; nextQuestion(); }
+    S.busy = true;                       // reading step: keypad is inert
+  }
+}
+
+/* Group number in the group's colour, plus a dot per student in the turn.
+   Nothing here needs reading. */
+function setTurnLine(team){
+  let dots = "";
+  if(S.turnLen > 1){
+    for(let i=0;i<S.turnLen;i++)
+      dots += '<span class="sdot' + (i < S.turnQ ? " done" : i === S.turnQ ? " now" : "") + '"></span>';
+  }
+  $("#turn").innerHTML =
+    '<span class="gbadge" style="background:' + team.color + '">' + (S.turn+1) + '</span>' +
+    '<span class="gname">' + escapeHtml(team.name) + '</span>' +
+    '<span class="sdots">' + dots + '</span>';
+}
+
+function tutAdvance(){ S.tut.i++; tutShow(); }
+
+/* called from the battle flow after each answer */
+function tutAfterAnswer(wasRight){
+  const st = TUT[S.tut.i];
+  if(!st) return;
+  const want = st.await;
+  if((want === "correct" && wasRight) || (want === "wrong" && !wasRight)){
+    setTimeout(tutAdvance, 500);
+  } else if(want === "kill" && !wasRight){
+    setTimeout(()=>{ S.tutQ = st.forceQ; nextQuestion(); }, 300);
+  } else if(want === "correct" || want === "wrong"){
+    /* they did the other thing — ask the same one again, no penalty to the script */
+    setTimeout(()=>{ S.tutQ = st.forceQ; nextQuestion(); }, 300);
+  }
+}
+
+/* called when a group clears the hand-off screen */
+function tutPassDone(){
+  const st = TUT[S.tut.i];
+  if(S.tut.on && st && st.await === "pass"){
+    S.tutPass = false;
+    setTimeout(tutAdvance, 400);
+    return true;
+  }
+  return false;
+}
+
+function tutEnd(){
+  S.tut.on = false; S.tutPass = false; S.tutQ = null;
+  tutClearGlow();
+  $("#coach").hidden = true;
+  banner("INTO THE DUNGEON!", "#46e0a8", 1200);
+  startRun();
+}
+
+$("#coachBtn").onclick = ()=>{ if(S.tut.on) tutAdvance(); };
+$("#coachSkip").onclick = ()=>{ if(S.tut.on) tutEnd(); };
+
+/* ==========================================================
+   HUD
+   ========================================================== */
+function updateHud(){
+  renderMap();
+  $("#floorNum").innerHTML = S.floor + " / " + S.lessonFloors +
+    ' <span class="biome">' + THEMES[(S.floor-1) % THEMES.length].name + "</span>";
+  $("#roomNum").textContent = Math.min(S.room, S.roomsPerFloor + 1);
+  $("#streakNum").textContent = S.streak;
+  const t = cur();
+  if(!t){ return; }
+  const pct = t.hp / t.maxHp;
+  $("#hpFill").style.width = (pct*100) + "%";
+  $("#hpText").textContent = t.name.toUpperCase() + "  " + t.hp + " / " + t.maxHp;
+  $("#hpFill").style.background = "linear-gradient(" + t.color + "," + t.color + ")";
+  $("#hpFill").style.filter = pct <= 0.3 ? "saturate(1.3) brightness(.85)" : "none";
+  const bar = $("#hpBar");
+  bar.classList.toggle("low", pct <= 0.5 && pct > 0.25);
+  bar.classList.toggle("crit", pct <= 0.25);
+  const pb = $("#potBtn");
+  pb.textContent = "POTION x" + S.potions;
+  pb.style.opacity = S.potions > 0 ? 1 : 0.4;
+  document.getElementById("roomNum").parentElement.firstChild.textContent =
+    S.room > S.roomsPerFloor ? "Boss " : "Room ";
+}
+/* The route to the final boss, so the class can see how far they have to go. */
+function renderMap(){
+  const m = $("#map"); m.innerHTML = "";
+  for(let f=1; f<=S.lessonFloors; f++){
+    const blk = document.createElement("div");
+    blk.className = "mfloor" + (f === S.floor ? " cur" : f < S.floor ? " done" : "");
+    let nodes = '<span class="mlab">F' + f + "</span>";
+    for(let r=1; r<=S.roomsPerFloor+1; r++){
+      const isBoss = r === S.roomsPerFloor + 1;
+      const isFinal = isBoss && f === S.lessonFloors;
+      const done = f < S.floor || (f === S.floor && r < S.room);
+      const cur  = f === S.floor && r === S.room;
+      nodes += '<span class="mnode' + (isBoss ? " boss" : "") + (isFinal ? " final" : "") +
+               (done ? " done" : "") + (cur ? " cur" : "") + '">' +
+               (isFinal ? "♛" : isBoss ? "☠" : done ? "✓" : "•") + "</span>";
+    }
+    blk.innerHTML = nodes;
+    m.appendChild(blk);
+    if(f < S.lessonFloors) m.insertAdjacentHTML("beforeend", '<span class="marrow">▶</span>');
+  }
+}
+
+function updateMonBar(){
+  const m = S.mon;
+  if(!m){ $("#monFill").style.width = "0%"; $("#monText").textContent = ""; return; }
+  $("#monFill").style.width = (m.hp/m.maxHp*100) + "%";
+  $("#monText").textContent = m.hp + " / " + m.maxHp;
+}
+function renderTeams(){
+  const list = $("#teamList"); list.innerHTML = "";
+  const many = S.teams.length > 5;
+  list.classList.toggle("two", many);
+  $("#side").classList.toggle("wide", many);
+  const nextTurn = (S.turn + 1) % S.teams.length;
+  S.teams.forEach((t,i)=>{
+    const d = document.createElement("div");
+    d.className = "tcard" + (i === S.turn ? " active" : (i === nextTurn && S.teams.length > 1 ? " next" : ""));
+    if(t.down) d.className = "tcard down";
+    if(S.rescue && S.rescue.target === i) d.className = "tcard down rescueme";
+    const pct = t.maxHp ? Math.max(0, t.hp / t.maxHp * 100) : 100;
+    d.innerHTML = '<span class="gbadge sm" style="background:' + t.color + '">' + (i+1) + '</span>' +
+                  '<span class="tname">' + escapeHtml(t.name) +
+                    '<span class="thp"><span class="thpfill" style="width:' + pct + '%;background:' +
+                      t.color + '"></span></span></span>' +
+                  (t.down ? '<span class="up dwn">DOWN</span>'
+                          : i === nextTurn && i !== S.turn ? '<span class="up">NEXT</span>' : '') +
+                  '<span class="tscore">' + (t.points || 0) + '</span>';
+    list.appendChild(d);
+  });
+}
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+/* ==========================================================
+   NUMPAD
+   ========================================================== */
+const PAD_KEYS = ["7","8","9","4","5","6","1","2","3","DEL","0","ATTACK"];
+function buildPad(){
+  const pad = $("#pad"); pad.innerHTML = "";
+  PAD_KEYS.forEach(k=>{
+    const b = document.createElement("button");
+    b.className = "key" + (k==="ATTACK" ? " go" : k==="DEL" ? " del" : "");
+    b.textContent = k; b.dataset.k = k;
+    b.onclick = ()=>{ if(k==="ATTACK") submit(); else if(k==="DEL") del(); else press(k); };
+    pad.appendChild(b);
+  });
+}
+function flashKey(k){
+  const b = document.querySelector('#pad .key[data-k="' + k + '"]');
+  if(!b) return;
+  b.classList.add("hit");
+  setTimeout(()=>b.classList.remove("hit"), 90);
+}
+
+document.addEventListener("keydown", e=>{
+  /* last device used wins: numpad typing hides the controller cursor */
+  if(window.__gpReady && GP.active){ GP.active = false; renderCursor(); }
+
+  /* Everything is reachable from the numpad alone — there may be no mouse. */
+  if(S.screen === "setup"){
+    if(e.key === "Enter"){ $("#startBtn").click(); e.preventDefault(); }
+    return;
+  }
+  if(S.screen === "over"){
+    if(e.key === "Enter"){ const b = $("#againBtn"); if(b) b.click(); e.preventDefault(); }
+    return;
+  }
+  if(S.screen !== "game") return;
+  const k = e.key;
+
+  /* tutorial: Enter works the "next" button so no clicking is needed */
+  if(S.tut.on && k === "Enter"){
+    const cb = $("#coachBtn");
+    if(cb && !cb.hidden){ tutAdvance(); e.preventDefault(); return; }
+  }
+  if(S.awaitPass){
+    if(k === "Enter" || k === " "){ beginTurn(); e.preventDefault(); }
+    else if(k === "p" || k === "P"){ usePotion(); e.preventDefault(); }
+  else if(k === "f" || k === "F"){
+    S.showFps = !S.showFps;
+    const el = document.getElementById("fps"); if(el && !S.showFps) el.hidden = true;
+    e.preventDefault();
+  }
+  else if(k === "g" || k === "G"){
+    S.quality = S.quality === "low" ? "high" : "low";
+    banner(S.quality === "low" ? "LOW GRAPHICS" : "FULL GRAPHICS", "#46e0a8", 900);
+    e.preventDefault();
+  }
+    return;
+  }
+  if(k >= "0" && k <= "9" && k.length === 1){ press(k); flashKey(k); e.preventDefault(); }
+  else if(k === "Enter"){ submit(); flashKey("ATTACK"); e.preventDefault(); }
+  else if(k === "Backspace" || k === "Delete"){ del(); flashKey("DEL"); e.preventDefault(); }
+  else if(k === "Escape"){ clearIn(); e.preventDefault(); }
+  else if(k === "p" || k === "P"){ usePotion(); e.preventDefault(); }
+});
+
+/* ==========================================================
+   GAMEPAD  — d-pad moves a cursor over the keypad, A presses it.
+   Any connected controller can drive the game, so one pad can be
+   passed from group to group exactly like the numpad.
+   ========================================================== */
+const GP = {active:false, cursor:4, pads:{}, name:""};
+const GP_BTN = {A:0, B:1, X:2, Y:3, SELECT:8, START:9};
+
+function padList(){ return navigator.getGamepads ? navigator.getGamepads() : []; }
+function padConnected(){ return Array.prototype.some.call(padList(), p => p && p.connected); }
+
+function renderCursor(){
+  document.querySelectorAll("#pad .key").forEach((b,i)=>{
+    b.classList.toggle("sel", GP.active && i === GP.cursor);
+  });
+  $("#gpHint").hidden = !GP.active;
+}
+
+function moveCursor(dir){
+  if(S.screen !== "game" || S.awaitPass) return;
+  const col = GP.cursor % 3, row = Math.floor(GP.cursor / 3);
+  let nr = row, nc = col;
+  if(dir === "u") nr = (row + 3) % 4;
+  if(dir === "d") nr = (row + 1) % 4;
+  if(dir === "l") nc = (col + 2) % 3;
+  if(dir === "r") nc = (col + 1) % 3;
+  GP.cursor = nr*3 + nc;
+  renderCursor();
+  SFX.key();
+}
+
+function gpPress(){
+  const k = PAD_KEYS[GP.cursor];
+  flashKey(k);
+  if(k === "ATTACK") submit(); else if(k === "DEL") del(); else press(k);
+}
+
+function pollPads(ts){
+  if(!navigator.getGamepads) return;
+  const pads = navigator.getGamepads();
+  for(let i=0;i<pads.length;i++){
+    const p = pads[i];
+    if(!p || !p.connected) continue;
+    const st = GP.pads[i] || (GP.pads[i] = {b:{}, d:{}, r:{}});
+    const down = n => !!(p.buttons[n] && p.buttons[n].pressed);
+    const edge = n => { const now = down(n), was = st.b[n]; st.b[n] = now; return now && !was; };
+
+    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
+    const dirs = {u: down(12) || ay < -0.55, d: down(13) || ay > 0.55,
+                  l: down(14) || ax < -0.55, r: down(15) || ax > 0.55};
+    let touched = false;
+    Object.keys(dirs).forEach(k=>{
+      if(dirs[k]){
+        touched = true;
+        if(!st.d[k]){ st.d[k] = ts; st.r[k] = ts; GP.active = true; moveCursor(k); }
+        else if(ts - st.d[k] > 380 && ts - st.r[k] > 140){ st.r[k] = ts; moveCursor(k); }
+      } else { st.d[k] = 0; }
+    });
+
+    const a = edge(GP_BTN.A), b = edge(GP_BTN.B), x = edge(GP_BTN.X),
+          y = edge(GP_BTN.Y), start = edge(GP_BTN.START);
+    if(a || b || x || y || start || touched){
+      if(!GP.active){ GP.active = true; GP.name = p.id; renderCursor(); }
+      GP.name = p.id;
+    }
+    if(!(a || b || x || y || start)) continue;
+
+    if(S.screen === "setup"){ if(a || start) $("#startBtn").click(); continue; }
+    if(S.screen === "over"){
+      if(a) { const btn = $("#againBtn"); if(btn) btn.click(); }
+      else if(b){ const btn = $("#menuBtn"); if(btn) btn.click(); }
+      continue;
+    }
+    if(S.awaitPass){ if(a || start) beginTurn(); else if(y) usePotion(); continue; }
+    if(a) gpPress();
+    else if(start) { flashKey("ATTACK"); submit(); }
+    else if(b) { flashKey("DEL"); del(); }
+    else if(x) clearIn();
+    else if(y) usePotion();
+  }
+}
+
+window.addEventListener("gamepadconnected", e=>{
+  GP.active = true; GP.name = e.gamepad.id;
+  renderCursor(); showPadStatus();
+});
+window.addEventListener("gamepaddisconnected", ()=>{
+  const any = (navigator.getGamepads ? navigator.getGamepads() : []).some(p=>p && p.connected);
+  if(!any){ GP.active = false; renderCursor(); }
+  showPadStatus();
+});
+function showPadStatus(){
+  const el = $("#padStatus");
+  if(!el) return;
+  const pads = (navigator.getGamepads ? navigator.getGamepads() : []);
+  const n = Array.prototype.filter.call(pads, p=>p && p.connected).length;
+  el.innerHTML = n
+    ? '<span style="color:var(--green)">🎮 ' + n + ' controller' + (n>1?"s":"") + ' connected</span> &mdash; ' +
+      'D-pad moves, <b>A</b> presses, <b>B</b> deletes, <b>Start</b> attacks, <b>Y</b> potion'
+    : '🎮 No controller detected &mdash; plug one in and <b>press any button on it</b> to wake it up. Keyboard works either way.';
+}
+
+showPadStatus();
+window.__gpReady = true;
+
+$("#fsBtn").onclick = ()=>{
+  if(document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(()=>{});
+};
+document.addEventListener("fullscreenchange", ()=>{
+  $("#fsBtn").textContent = document.fullscreenElement ? "⛶ EXIT FULL SCREEN" : "⛶ FULL SCREEN";
+});
+
+$("#potBtn").onclick = usePotion;
+$("#soundBtn").onclick = ()=>{
+  soundOn = !soundOn;
+  $("#soundBtn").textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+};
+$("#quitBtn").onclick = ()=>{
+  if(S.tut.on){ tutEnd(); return; }          // skip training, straight into the dungeon
+  if(S.screen === "game") gameOver(true);
+};
+
+/* ==========================================================
+   GAME OVER / REPORT
+   ========================================================== */
+function gameOver(quit, won){
+  S.screen = "over"; S.busy = true;
+  S.awaitPass = false; $("#pass").hidden = true;
+  if(won) SFX.win(); else if(!quit) SFX.lose();
+  const mins = Math.max(1, Math.round((Date.now()-S.startedAt)/60000));
+  const acc = S.asked ? Math.round(S.right/S.asked*100) : 0;
+  const worst = Object.keys(S.missed)
+    .filter(k=>S.missed[k] > 0)
+    .sort((a,b)=>S.missed[b]-S.missed[a])
+    .slice(0,12);
+  const ranked = S.teams.slice().sort((a,b)=>(b.points||0)-(a.points||0) || b.right-a.right || a.wrong-b.wrong);
+
+  let html = "";
+  html += '<h1 style="color:' + (won ? "var(--green)" : quit ? "var(--gold)" : "var(--red)") + '">' +
+          (won ? "DUNGEON CLEARED!" : quit ? "RUN ENDED" : "THE PARTY HAS FALLEN") + "</h1>";
+  html += '<p class="sub">' +
+          (won ? "Beat all " + S.lessonFloors + " floors" : "Reached <b>Floor " + S.floor + "</b> of " + S.lessonFloors) +
+          ' &middot; ' + S.right + '/' + S.asked + ' correct (' + acc + '%) &middot; best streak ' +
+          S.bestStreak + ' &middot; ' + mins + ' min' +
+          (S.wipes ? ' &middot; <span class="warn">' + S.wipes + ' group' + (S.wipes>1?"s":"") + ' fell</span>' : '') +
+          '</p>';
+
+  html += "<table><tr><th>#</th><th>Group</th><th class='num'>Points</th><th class='num'>Right</th>" +
+          "<th class='num'>Wrong</th><th class='num'>Accuracy</th><th class='num'>HP left</th>" +
+          "<th class='num'>Fell</th><th class='num'>Saves</th></tr>";
+  ranked.forEach((t,i)=>{
+    const tot = t.right + t.wrong;
+    html += "<tr><td>" + (i+1) + "</td>" +
+      '<td><span class="dot" style="display:inline-block;background:' + t.color + '"></span> ' +
+      escapeHtml(t.name) + "</td>" +
+      '<td class="num" style="color:var(--gold);font-size:17px">' + (t.points||0) + "</td>" +
+      '<td class="num" style="color:var(--green)">' + t.right + "</td>" +
+      '<td class="num" style="color:var(--red)">' + t.wrong + "</td>" +
+      '<td class="num">' + (tot ? Math.round(t.right/tot*100) : 0) + "%</td>" +
+      '<td class="num" style="color:' + (t.down ? "var(--red)" : t.color) + '">' +
+        (t.down ? "DOWN" : t.hp + "/" + t.maxHp) + "</td>" +
+      '<td class="num">' + (t.downs || 0) + "</td>" +
+      '<td class="num" style="color:var(--gold)">' + (t.saves || 0) + "</td></tr>";
+  });
+  html += "</table>";
+
+  const tiersUsed = [1,2,3].filter(t=>S.tierStats[t].n > 0);
+  if(tiersUsed.length){
+    html += '<div class="label" style="margin-top:20px">How the class did at each level</div>';
+    html += "<table><tr><th>Level</th><th class='num'>Asked</th><th class='num'>Right</th><th class='num'>Accuracy</th></tr>";
+    tiersUsed.forEach(t=>{
+      const s = S.tierStats[t], st = STAR[t];
+      html += '<tr><td><span style="color:' + st.color + ';letter-spacing:2px">' + st.pips + "</span> " + st.name + "</td>" +
+              '<td class="num">' + s.n + "</td>" +
+              '<td class="num" style="color:var(--green)">' + s.ok + "</td>" +
+              '<td class="num" style="color:' + st.color + '">' + Math.round(s.ok/s.n*100) + "%</td></tr>";
+    });
+    html += "</table>";
+  }
+
+  if(worst.length){
+    html += '<div class="label" style="margin-top:20px">Facts to practise next time</div><div class="missgrid">';
+    worst.forEach(k=>{
+      const p = k.split("x");
+      html += '<span class="missfact">' + p[0] + " × " + p[1] + " = " + (p[0]*p[1]) + "</span>";
+    });
+    html += "</div>";
+  } else {
+    html += '<p class="hint" style="margin-top:18px;color:var(--green)">No repeated mistakes. Outstanding!</p>';
+  }
+
+  html += '<button class="play" id="againBtn">PLAY AGAIN</button>';
+  html += '<button class="play" id="menuBtn" style="background:var(--panel2);color:var(--ink);' +
+          'box-shadow:0 5px 0 #04100d;border-color:var(--edge);font-size:17px">BACK TO SETUP</button>';
+
+  $("#overCard").innerHTML = html;
+  $("#over").hidden = false;
+  $("#againBtn").onclick = ()=>{ $("#over").hidden = true; startRun(); };
+  $("#menuBtn").onclick = ()=>{
+    $("#over").hidden = true; $("#game").hidden = true; $("#setup").hidden = false;
+    S.screen = "setup"; buildSetup();
+  };
+}
+</script>
+</body>
+</html>
